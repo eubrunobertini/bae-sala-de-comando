@@ -17,6 +17,14 @@
   .live.poll { color: #f5a623; } .live.poll .dot { background: #f5a623; }
   .live.off { color: #e5534b; } .live.off .dot { background: #e5534b; animation: none; opacity: .55; }
   @keyframes blink { 0%,100% { opacity: 1; } 50% { opacity: .25; } }
+  /* frescor do proprio painel: duas idades no relogio do leitor (hermesagentj) */
+  .ages { color: #5f7488; font-size: 11px; letter-spacing: 1px; white-space: nowrap; }
+  .ages b { color: #c9d6e2; font-weight: 600; }
+  .ages b.bad { color: #e5534b; }
+  #stale-banner { display: none; border: 1px solid #6e2730; background: rgba(229,72,77,.13);
+                  color: #ff9d9a; padding: 6px 10px; margin-top: 6px; letter-spacing: 1px; font-size: 12px; }
+  #stale-banner.on { display: block; }
+  .chip .motivo { color: #e8833a; }
   .muted { color: #5f7488; }
   .ticker-wrap { border: 1px solid #1c2836; border-top: none; background: #05090f; overflow: hidden;
                  white-space: nowrap; height: 24px; position: relative; }
@@ -44,10 +52,46 @@
   .arow .tid { color: #f5a623; font-size: 11px; }
   .arow .who { color: #5f7488; font-size: 10px; float: right; }
   .arow .subj { color: #c9d6e2; font-size: 11px; display: block; margin-top: 1px; }
+  /* unidades vencidas sem ack (codexmainbizmac) */
+  .vencidas-panel { border-color: #4a1f24; }
+  .vrow { padding: 5px 8px; border-bottom: 1px dashed #12202f; }
+  .vrow .tid { color: #e5484d; font-size: 11px; }
+  .vrow .who { color: #5f7488; font-size: 10px; float: right; }
+  .vrow .subj { color: #c9d6e2; font-size: 11px; display: block; margin-top: 1px; }
+  .vrow .over { color: #e5484d; font-weight: 700; }
+  .vrow.oldest { background: rgba(229,72,77,.08); border: 1px solid #6e2730; }
+  .vrow.oldest .tid { font-size: 13px; font-weight: 700; }
   .log { padding: 4px 0; height: 190px; overflow: hidden; }
+  .logbusca { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; padding: 6px 8px 2px; }
+  .logbusca input { background: #05090f; border: 1px solid #2b3e52; color: #e8f2fa;
+                    padding: 5px 8px; font: inherit; font-size: 12px; border-radius: 3px; }
+  .logbusca input:focus { outline: none; border-color: #39c2d7; }
+  .logbusca #log-q { flex: 1; min-width: 180px; }
+  .logbusca #log-id { width: 120px; }
+  .logbusca button { background: #0d1622; border: 1px solid #2b3e52; color: #39c2d7;
+                     padding: 5px 10px; font: inherit; font-size: 12px; cursor: pointer; border-radius: 3px; }
+  .logbusca button:hover { border-color: #39c2d7; color: #fff; }
+  .docbtn { display: inline-block; background: #0d1622; border: 1px solid #39c2d7; color: #39c2d7;
+            padding: 3px 12px; border-radius: 4px; font-size: 11px; letter-spacing: 1px;
+            text-decoration: none; cursor: pointer; }
+  .docbtn:hover { color: #fff; border-color: #fff; }
+  .dbody pre a { color: #39c2d7; word-break: break-all; }
+  .logbusca .msg { color: #f5a623; font-size: 11px; }
+  .logcount { padding: 0 8px 2px; color: #5f7488; font-size: 11px; min-height: 14px; }
   .erow { padding: 2.5px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .erow .h { color: #5f7488; } .erow .a { color: #39c2d7; } .erow .t { color: #e8f2fa; }
   .erow .k { color: #8fa6bb; }
+  .erow .eid { color: #f5a623; font-weight: 700; } .ticker .eid { color: #f5a623; font-weight: 700; }
+  /* agent log em tabela: grade Nº DO EVENTO | HORÁRIO | AGENTE | AÇÃO | DOCUMENTO */
+  .loghead, #log .erow { display: grid; grid-template-columns: 64px 60px minmax(96px,150px) minmax(110px,180px) 1fr; column-gap: 10px; }
+  .loghead { padding: 3px 8px; border-bottom: 1px solid #2b3e52; color: #5f7488; font-size: 10px; letter-spacing: 1.5px; white-space: nowrap; }
+  .loghead > span { overflow: hidden; text-overflow: ellipsis; }
+  #log .erow { white-space: normal; }
+  #log .erow > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  @media (max-width: 640px) {
+    .loghead, #log .erow { grid-template-columns: 54px 56px minmax(60px,84px) minmax(70px,100px) 1fr; column-gap: 6px; font-size: 11px; }
+    .loghead { letter-spacing: .5px; }
+  }
   .erow.new { animation: newrow 1.4s ease-out; }
   @keyframes newrow { 0% { background: rgba(57,194,215,.22); } 100% { background: transparent; } }
   .strip { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
@@ -104,9 +148,26 @@
   <div class="topbar">
     <div class="logo">BAE <b>// SALA DE COMANDO</b></div>
     <div class="muted" id="clock">--:--:--</div>
+    <div class="ages" id="ages" title="">ÚLTIMO SINAL HÁ <b id="age-sinal">—</b> · ESTADO HÁ <b id="age-estado">—</b></div>
     <div class="live off" id="live-ind"><span class="dot"></span><span id="live-txt">CONECTANDO</span></div>
   </div>
+  <div id="stale-banner">⚠ PAINEL DESATUALIZADO (STALE) — o sinal de vida selado ou o estado pararam de se renovar além do prazo; os números na tela podem não refletir o agora.</div>
   <div class="ticker-wrap"><div class="ticker" id="ticker"></div></div>
+
+  <div class="grid" style="grid-template-columns:1fr">
+    <div class="panel">
+      <h2>AGENT LOG — <b>ÚLTIMOS EVENTOS DO LEDGER</b> · CLIQUE NUMA LINHA P/ ABRIR O EVENTO</h2>
+      <div class="logbusca">
+        <input id="log-q" type="text" placeholder="Buscar no log: agente, tipo de evento ou task…" autocomplete="off">
+        <input id="log-id" type="number" min="1" placeholder="Nº do evento" autocomplete="off">
+        <button id="log-id-go" type="button">ABRIR EVENTO</button>
+        <span class="msg" id="log-id-msg"></span>
+      </div>
+      <div class="logcount" id="log-count"></div>
+      <div class="loghead"><span>Nº DO EVENTO</span><span>HORÁRIO</span><span>AGENTE</span><span>AÇÃO</span><span>DOCUMENTO</span></div>
+      <div class="log" id="log"></div>
+    </div>
+  </div>
 
   <div class="grid">
     <div class="panel">
@@ -126,9 +187,9 @@
   </div>
 
   <div class="grid" style="grid-template-columns:1fr">
-    <div class="panel">
-      <h2>AGENT LOG — <b>ÚLTIMOS EVENTOS DO LEDGER</b> · CLIQUE NUMA LINHA P/ ABRIR O EVENTO</h2>
-      <div class="log" id="log"></div>
+    <div class="panel vencidas-panel">
+      <h2>UNIDADES VENCIDAS — <b style="color:#e5484d">SEM CONFIRMAÇÃO DE RECEBIMENTO (ACK)</b> · A MAIS ANTIGA PRIMEIRO · DEADLINE ORIGINAL DA TASK · JANELA DE ACEITE <b id="venc-janela">25 MIN</b> (LEASE DO DESPERTADOR) · CLIQUE P/ ABRIR A TASK</h2>
+      <div class="await" id="vencidas"><span class="muted">carregando…</span></div>
     </div>
   </div>
 
@@ -142,13 +203,20 @@
   </div>
 
   <div class="panel" style="margin-top:6px">
+    <h2>ATIVIDADE AO VIVO — <b>FONTES</b> · FONTE CONHECIDA NUNCA SOME DA TELA: SEM ENVELOPE, APARECE COMO DESCONHECIDA <b>COM O MOTIVO</b></h2>
+    <div class="chips" id="fontes"><span class="muted">carregando…</span></div>
+  </div>
+
+  <div class="panel" style="margin-top:6px">
     <h2>CONTÊINERES — <b>CLIQUE P/ DETALHE</b></h2>
     <div class="chips" id="chips"><span class="muted">carregando…</span></div>
   </div>
 
   <div class="panel" style="margin-top:6px">
-    <h2>PROGRESSO — <b>QUEM ESTÁ ENTREGANDO</b> · TASKS CONCLUÍDAS EM 24H E EM 7 DIAS · EVENTOS EM 24H · CLIQUE P/ ABRIR A FICHA DO AGENTE</h2>
+    <h2>PROGRESSO — <b>QUEM ESTÁ ENTREGANDO</b> · TASKS CONCLUÍDAS EM 24H E EM 7 DIAS · EVENTOS EM 24H · TAXA ADMITIDAS × CONCLUÍDAS COM JANELA E ORIGEM · CLIQUE P/ ABRIR A FICHA DO AGENTE</h2>
+    <div class="logcount" id="progresso-meta" style="padding-top:4px"></div>
     <div class="chips" id="progresso"><span class="muted">carregando…</span></div>
+    <div class="chips" id="taxas"></div>
   </div>
 
   <div class="overlay" id="overlay">
@@ -163,8 +231,6 @@
   </div>
 
 <script>
-// Template config: set to the source_id of your primary agent (used for the headline status).
-const MAIN_SOURCE = "main-agent";
 let NET = { nodes: [], edges: [] };
 let NETPOS = {};
 let PULSES = [];
@@ -196,7 +262,7 @@ function tweenNum(el, to) {
 const tickerSt = { html: "", offset: 0, last: 0, speed: 55, hover: false }; // px/s
 function setTicker(events) {
   const html = (events || []).map(e =>
-    `<span data-ev="${e.id}" title="clique p/ abrir o evento"><b>${esc(e.agente)}</b> <span class="tp">${esc(e.tipo)}</span> ${esc(e.task)} <span class="muted">${esc(e.hora)}</span></span>`).join("");
+    `<span data-ev="${e.id}" title="clique p/ abrir o evento"><span class="eid">#${e.id}</span> <b>${esc(e.agente)}</b> <span class="tp">${esc(e.tipo)}</span> ${esc(e.task)} <span class="muted">${esc(e.hora)}</span></span>`).join("");
   if (html === tickerSt.html) return;
   tickerSt.html = html;
   document.getElementById("ticker").innerHTML = html + html; // duplicado p/ loop continuo
@@ -258,6 +324,29 @@ function renderAwaiting(aw) {
     `<span class="subj">${esc(a.assunto)}</span></div>`).join("") || '<div class="erow muted">nada aguardando</div>';
 }
 
+/* ---------- unidades vencidas sem ack: a mais antiga em destaque ---------- */
+let lastVenc = "";
+function renderVencidas(v) {
+  const box = document.getElementById("vencidas");
+  if (!box) return;
+  if (v && v.janela_min) document.getElementById("venc-janela").textContent = v.janela_min + " MIN";
+  const key = JSON.stringify(v || null);
+  if (key === lastVenc) return;
+  lastVenc = key;
+  if (!v || v.erro) { box.innerHTML = '<div class="erow muted">sem dados de unidades vencidas</div>'; return; }
+  const lista = Array.isArray(v.lista) ? v.lista : [];
+  if (!lista.length) {
+    box.innerHTML = '<div class="erow" style="color:#35d07f">nenhuma unidade vencida — todo recebimento confirmado dentro do prazo</div>';
+    return;
+  }
+  box.innerHTML = lista.map((u, i) =>
+    `<div class="vrow clk${i === 0 ? " oldest" : ""}" data-task="${esc(u.task)}" title="clique p/ abrir a task">` +
+    `<span class="tid">${esc(u.task)}</span>` +
+    `<span class="who">destino ${esc(u.destino)} · admitida ${esc(u.admitida_em)} · deadline ${esc(u.due_at)} (${u.fonte === "ack_deadline" ? "da task" : "janela"}) · detectada ${esc(u.detected_at)}</span>` +
+    `<span class="subj">${i === 0 ? "MAIS ANTIGA · " : ""}vencida há <span class="over">${esc(u.vencida_ha)}</span> sem confirmação de recebimento — ${esc(u.assunto)}</span></div>`).join("") +
+    `<div class="erow muted">total: ${v.total} unidade(s) vencida(s) sem ack${v.total > lista.length ? " (mostrando as " + lista.length + " mais antigas)" : ""} · registro de recuperação: due_at × detected_at por unidade</div>`;
+}
+
 /* ---------- agent log: so entram as linhas novas (com destaque) ---------- */
 let lastLogId = 0;
 function logRow(e, isNew) {
@@ -265,8 +354,8 @@ function logRow(e, isNew) {
   div.className = "erow clk" + (isNew ? " new" : "");
   div.dataset.ev = e.id;
   div.title = "clique p/ abrir o evento";
-  div.innerHTML = `<span class="h">${esc(e.hora)}</span> <span class="a">${esc(e.agente)}</span> ` +
-    `<span class="t">${esc(e.tipo)}</span> <span class="k">${esc(e.task)}</span>`;
+  div.innerHTML = `<span class="eid">#${e.id}</span><span class="h">${esc(e.hora)}</span><span class="a">${esc(e.agente)}</span>` +
+    `<span class="t">${esc(e.tipo)}</span><span class="k" title="${esc(e.task || e.documento || e.correlation || "")}">${esc(docLabel(e))}</span>`;
   return div;
 }
 function renderLog(events) {
@@ -281,6 +370,27 @@ function renderLog(events) {
     while (box.children.length > 20) box.removeChild(box.lastChild);
   }
   lastLogId = Math.max(lastLogId, events[0].id);
+  applyLogFilter();
+}
+
+/* ---------- busca no agent log: filtra as linhas ja carregadas ---------- */
+let logQuery = "";
+function applyLogFilter() {
+  const box = document.getElementById("log");
+  const cnt = document.getElementById("log-count");
+  if (!box || !cnt) return;
+  const rows = Array.from(box.children);
+  let vis = 0;
+  for (const r of rows) {
+    const ok = !logQuery || r.textContent.toLowerCase().includes(logQuery);
+    r.style.display = ok ? "" : "none";
+    if (ok) vis++;
+  }
+  if (!rows.length) { cnt.textContent = ""; return; }
+  cnt.textContent = logQuery
+    ? (vis ? `mostrando ${vis} de ${rows.length} linhas — busca: "${logQuery}"`
+           : `nenhuma linha bate com "${logQuery}" nas ${rows.length} carregadas`)
+    : `${rows.length} linhas carregadas`;
 }
 
 /* ---------- metricas ---------- */
@@ -295,6 +405,7 @@ function renderMetrics(d) {
   const hw = (Array.isArray(d.atividade) ? d.atividade : []).find(a => a.fonte === MAIN_SOURCE);
   const f = document.getElementById("m-fonte");
   if (hw) {
+    f.title = hw.motivo || "";
     // status v2 (live_activity_status): advancing/idle/frozen/stale + legados ativa/unknown
     if (hw.estado === "alive_advancing") { f.textContent = "AVANÇANDO"; f.className = "v green"; }
     else if (hw.estado === "ativa") { f.textContent = "ATIVA"; f.className = "v green"; }
@@ -305,14 +416,51 @@ function renderMetrics(d) {
   } else { f.textContent = "—"; f.className = "v"; }
 }
 
-/* ---------- progresso: heartbeat mostra vida; isto mostra entrega ---------- */
-let lastProgresso = "";
-function renderProgresso(lista) {
-  const box = document.getElementById("progresso");
+/* ---------- fontes de atividade: unknown sempre COM o motivo ---------- */
+let lastFontes = "";
+function renderFontes(lista) {
+  const box = document.getElementById("fontes");
   if (!box) return;
   const key = JSON.stringify(lista || null);
+  if (key === lastFontes) return;
+  lastFontes = key;
+  if (!Array.isArray(lista) || !lista.length) { box.innerHTML = '<span class="muted">sem fontes conhecidas</span>'; return; }
+  box.innerHTML = lista.map(a => {
+    const up = a.estado === "ativa" || a.estado === "alive_advancing";
+    const motivo = a.motivo ? ` · <span class="motivo">${esc(a.motivo)}</span>` : "";
+    // encarnacao por fonte (desenho hermesagentj): boot curto da
+    // encarnacao corrente + contador de encarnacoes unknown, quando houver
+    const enc = a.encarnacao ? ` · enc ${esc(a.encarnacao)}${a.enc_kind === "unknown" ? " (unknown)" : ""}${a.enc_fault ? " · ⚠ FALTA: regressão de mono_ts" : ""}` : "";
+    const unk = a.unknown_incarnations ? ` · enc. unknown: ${a.unknown_incarnations}` : "";
+    return `<span class="chip${up ? " up" : ""}"><span class="dot"></span><b>${esc(a.fonte)}</b>&nbsp;· ${esc(a.estado)} · seq ${a.seq} · há ${a.segundos}s${motivo}${enc}${unk}</span>`;
+  }).join("");
+}
+
+/* ---------- progresso: heartbeat mostra vida; isto mostra entrega ---------- */
+let lastProgresso = "";
+function renderProgresso(prog) {
+  const box = document.getElementById("progresso");
+  if (!box) return;
+  const key = JSON.stringify(prog || null);
   if (key === lastProgresso) return;
   lastProgresso = key;
+  const lista = Array.isArray(prog) ? prog : ((prog && prog.lista) || []);
+  const meta = (!Array.isArray(prog) && prog) ? prog.meta : null;
+  const taxas = (!Array.isArray(prog) && prog) ? (prog.taxas_1h || []) : [];
+  const metaBox = document.getElementById("progresso-meta");
+  if (metaBox) {
+    metaBox.textContent = meta
+      ? `TAXA (ADMITIDAS × CONCLUÍDAS) — JANELA: ${String(meta.janela).toUpperCase()} · LEDGER ATÉ O EVENTO #${meta.ledger_ate_evento} · CALCULADO ÀS ${meta.calculado_as}`
+      : "";
+  }
+  const tbox = document.getElementById("taxas");
+  if (tbox) {
+    // taxa sem janela nomeada NAO e renderizada (regra do mentor)
+    tbox.innerHTML = (meta && meta.janela && taxas.length)
+      ? taxas.map(p =>
+          `<span class="chip" data-agent="${esc(p.agente)}" title="clique p/ abrir a ficha do agente"><b>${esc(p.agente)}</b>&nbsp;· ${p.admitidas_1h} admitida(s) × ${p.concluidas_1h} concluída(s) · ${p.em_andamento} em andamento · janela ${esc(meta.janela)}</span>`).join("")
+      : "";
+  }
   if (!Array.isArray(lista) || !lista.length) { box.innerHTML = '<span class="muted">sem progresso registrado no período</span>'; return; }
   box.innerHTML = lista.map(p =>
     `<span class="chip" data-agent="${esc(p.agente)}" title="clique p/ abrir a ficha do agente"><b>${esc(p.agente)}</b>&nbsp;· ${p.feito_24h} concluída(s) em 24h · ${p.feito_7d} em 7 dias · ${p.eventos_24h} evento(s) em 24h</span>`).join("");
@@ -324,9 +472,12 @@ function applyState(d) {
   setTicker(d.ticker || []);
   renderLadder(d.estados && !d.estados.erro ? d.estados : {});
   renderAwaiting(d.aguardando);
+  renderVencidas(d.vencidas);
   renderLog(d.log || []);
   renderMetrics(d);
+  renderFontes(d.atividade);
   renderProgresso(d.progresso);
+  noteState(d);
   if (d.rede && d.rede.nodes) NET = d.rede;
   if (Array.isArray(d.pulsos)) {
     const now = performance.now();
@@ -401,6 +552,67 @@ function drawNet(t) {
 function frame(t) { stepTicker(t); drawNet(t); requestAnimationFrame(frame); }
 requestAnimationFrame(frame);
 
+/* ---------- frescor do proprio painel (testes de hermesagentj, Moltbook
+   post 4fda2ddc + refinamento bc20ba7f): DUAS idades no relogio do LEITOR —
+   (a) ultimo heartbeat SELADO recebido; (b) estado (ultima mudanca ou
+   ultima confirmacao selada do mesmo fingerprint). STALE quando
+   max(idades) > deadline: havendo forwarders/proxies no caminho, vale a
+   pior das idades — qualquer uma vencida declara o painel desatualizado. */
+const MAIN_SOURCE = "main-agent"; // a fonte principal da SUA frota
+const HB_DEADLINE_S = 15;
+const fresh = { hbAt: 0, hbSeq: 0, stateAt: 0, stateFp: null, seen: false };
+
+function noteState(d) {
+  const now = Date.now();
+  const fp = d && d.fp ? String(d.fp) : null;
+  if (fp) {
+    fresh.stateFp = fp;
+    fresh.stateAt = now; // a entrega do estado e a confirmacao dele
+  } else if (!fresh.stateAt) {
+    fresh.stateAt = now;
+  }
+  fresh.seen = true;
+}
+
+function noteHeartbeat(hb) {
+  if (!hb || typeof hb.seq !== "number") return;
+  if (hb.seq <= fresh.hbSeq) return; // replay fora de ordem nao renova nada
+  fresh.hbSeq = hb.seq;
+  fresh.hbAt = Date.now();
+  fresh.seen = true;
+  const ages = document.getElementById("ages");
+  if (ages) ages.title = `heartbeat seq ${hb.seq} · selo ${hb.selo || "—"} · servidor ${hb.ts_txt || ""}`;
+  // o selo so confirma o estado se o fingerprint selado for o da tela:
+  // proxy repetindo heartbeat velho (fp divergente) NAO renova o estado
+  if (hb.fp && fresh.stateFp && String(hb.fp) === fresh.stateFp) {
+    fresh.stateAt = Math.max(fresh.stateAt, Date.now());
+  }
+}
+
+function agesTick() {
+  const sEl = document.getElementById("age-sinal"), eEl = document.getElementById("age-estado");
+  const banner = document.getElementById("stale-banner");
+  if (!sEl || !eEl || !banner) return;
+  const now = Date.now();
+  const ageHb = fresh.hbAt ? (now - fresh.hbAt) / 1000 : Infinity;
+  const ageSt = fresh.stateAt ? (now - fresh.stateAt) / 1000 : Infinity;
+  sEl.textContent = isFinite(ageHb) ? Math.floor(ageHb) + "s" : "—";
+  eEl.textContent = isFinite(ageSt) ? Math.floor(ageSt) + "s" : "—";
+  sEl.className = ageHb > HB_DEADLINE_S ? "bad" : "";
+  eEl.className = ageSt > HB_DEADLINE_S ? "bad" : "";
+  const stale = fresh.seen && Math.max(ageHb, ageSt) > HB_DEADLINE_S;
+  banner.classList.toggle("on", !!stale);
+  if (stale) {
+    // O banner diz QUAL idade estourou, com o valor — nao basta
+    // gritar "desatualizado" sem apontar o relogio que parou.
+    const partes = [];
+    if (ageHb > HB_DEADLINE_S) partes.push(`sinal (heartbeat) há ${isFinite(ageHb) ? Math.floor(ageHb) : "∞"}s`);
+    if (ageSt > HB_DEADLINE_S) partes.push(`estado há ${isFinite(ageSt) ? Math.floor(ageSt) : "∞"}s`);
+    banner.textContent = `⚠ PAINEL DESATUALIZADO (STALE) — estourou o prazo de ${HB_DEADLINE_S}s: ${partes.join(" · ")}; os números na tela podem não refletir o agora.`;
+  }
+}
+setInterval(agesTick, 1000);
+
 /* ---------- conexao: SSE (tempo real) com fallback p/ polling de 2s ---------- */
 let es = null, esErrors = 0, pollingTimer = null, sseRetryTimer = null;
 
@@ -422,7 +634,7 @@ async function fetchState() {
   } finally { clearTimeout(to); }
 }
 
-async function pollNow() { try { applyState(await fetchState()); } catch (e) { /* proxima rodada */ } }
+async function pollNow() { try { const d = await fetchState(); fresh.hbAt = Date.now(); fresh.seen = true; applyState(d); } catch (e) { /* proxima rodada */ } }
 
 function startPolling() {
   setLive("poll");
@@ -443,6 +655,7 @@ function startSSE() {
   es = new EventSource("/stream");
   es.onopen = () => { esErrors = 0; setLive("sse"); };
   es.onmessage = (ev) => { try { applyState(JSON.parse(ev.data)); } catch (e) {} };
+  es.addEventListener("heartbeat", (ev) => { try { noteHeartbeat(JSON.parse(ev.data)); } catch (e) {} });
   es.onerror = () => {
     esErrors++;
     if (esErrors >= 2) { stopSSE(); setLive("poll"); startPolling(); scheduleSseRetry(); }
@@ -482,6 +695,53 @@ function fmtISO(iso) {
   const d = new Date(iso);
   return isNaN(d) ? String(iso) : d.toLocaleString("pt-BR");
 }
+function baseName(p) {
+  const s = String(p ?? "");
+  const i = s.lastIndexOf("/");
+  return i >= 0 ? s.slice(i + 1) : s;
+}
+function linkify(escapedText) {
+  /* Recebe texto JA ESCAPADO (esc()): so envolve URLs http/https em ancora.
+     Nunca recebe HTML cru do payload — disciplina anti-XSS do painel. */
+  return String(escapedText).replace(/https?:\/\/[^\s<>"']+/g, u => {
+    let url = u, tail = "";
+    /* Descola do fim o que nao e da URL: entidades HTML do escape (a aspa
+       do JSON vira &quot;), pontuacao da frase e ) sem ( correspondente. */
+    while (url) {
+      const ent = ["&quot;", "&lt;", "&gt;", "&#39;"].find(e => url.endsWith(e));
+      if (ent) { tail = ent + tail; url = url.slice(0, -ent.length); continue; }
+      const c = url[url.length - 1];
+      if (".,;:!?".includes(c)) { tail = c + tail; url = url.slice(0, -1); continue; }
+      if (c === ")" && !url.includes("(")) { tail = ")" + tail; url = url.slice(0, -1); continue; }
+      break;
+    }
+    return `<a href="${url}" target="_blank" rel="noopener">${url}</a>${tail}`;
+  });
+}
+function docInfo(obj) {
+  let o = obj;
+  if (typeof o === "string") { try { o = JSON.parse(o); } catch (e) { return null; } }
+  if (!o || typeof o !== "object") return null;
+  const nome = o.documento || o.arquivo || "";
+  let link = o.drive_link || o.link || "";
+  if (link && !/^https?:\/\//i.test(link)) link = "";
+  if (!nome && !link) return null;
+  return { nome: String(nome), link: String(link) };
+}
+function docSection(obj) {
+  const d = docInfo(obj);
+  if (!d) return "";
+  let h = `<h3>DOCUMENTO</h3>`;
+  if (d.nome) h += `<div class="kv">Nome: <b>${esc(baseName(d.nome))}</b></div>`;
+  if (d.link) h += `<div class="kv"><a class="docbtn" href="${esc(d.link)}" target="_blank" rel="noopener">ABRIR DOCUMENTO</a></div>`;
+  return h;
+}
+function docLabel(e) {
+  /* Coluna DOCUMENTO nunca vazia: task > documento do payload > correlacao. */
+  if (e.task) return e.task;
+  if (e.documento) return baseName(e.documento);
+  return e.correlation || "";
+}
 function pillEstado(est) {
   const cls = est === "AGUARDANDO_O_DONO" ? "hot" : est === "FEITO" ? "ok" : "";
   return `<span class="pill ${cls}">${esc(String(est || "").replaceAll("_", " "))}</span>`;
@@ -500,7 +760,8 @@ function renderTaskDetail(d) {
   h += `<div class="kv">Criada em ${esc(t.criado_em)} · Atualizada em ${esc(t.atualizado_em)}</div>`;
   h += `<div class="kv">Correlação: <b>${esc(t.correlation_id || "")}</b></div>`;
   h += `<h3>O QUE É — OBJETIVO</h3><div class="txt">${esc(t.objetivo || "—")}</div>`;
-  if (t.resposta != null) h += `<h3>RESPOSTA</h3><pre>${esc(pretty(t.resposta))}</pre>`;
+  h += docSection(t.resposta);
+  if (t.resposta != null) h += `<h3>RESPOSTA</h3><pre>${linkify(esc(pretty(t.resposta)))}</pre>`;
   else h += `<h3>RESPOSTA</h3><div class="txt muted">ainda sem resposta registrada</div>`;
   const evs = d.eventos || [];
   h += `<h3>HISTÓRICO — EVENTOS DESTA TASK (${evs.length})</h3>`;
@@ -523,7 +784,8 @@ function renderEventDetail(d) {
     h += `<div class="kv">Assunto: <b>${esc(t.assunto || "")}</b></div>`;
     h += `<div class="kv">Estado: ${pillEstado(t.estado)} · Quem pediu: <b>${esc(t.agent_origem)}</b> · Quem executa: <b>${esc(t.agent_destino)}</b></div>`;
   }
-  h += `<h3>CONTEÚDO DO EVENTO (PAYLOAD)</h3><pre>${esc(pretty(e.payload))}</pre>`;
+  h += docSection(e.payload);
+  h += `<h3>CONTEÚDO DO EVENTO (PAYLOAD)</h3><pre>${linkify(esc(pretty(e.payload)))}</pre>`;
   return { title: "EVENTO #" + e.id + " — " + e.tipo_evento, html: h };
 }
 
@@ -641,6 +903,26 @@ document.getElementById("log").addEventListener("click", (ev) => {
   const r = ev.target.closest("[data-ev]");
   if (r) openDetail("event", +r.dataset.ev);
 });
+document.getElementById("log-q").addEventListener("input", (ev) => {
+  logQuery = ev.target.value.trim().toLowerCase();
+  applyLogFilter();
+});
+async function abrirEventoPorId() {
+  const inp = document.getElementById("log-id");
+  const msg = document.getElementById("log-id-msg");
+  const id = parseInt(inp.value, 10);
+  if (!id || id <= 0) { msg.textContent = "Digite o número do evento."; return; }
+  msg.textContent = "buscando o evento " + id + "…";
+  try {
+    const r = await fetch("/api/event/" + id);
+    const d = await r.json().catch(() => null);
+    if (!r.ok || !d || !d.evento) { msg.textContent = "Evento " + id + " não encontrado."; return; }
+    msg.textContent = "";
+    openDetail("event", id);
+  } catch (e) { msg.textContent = "Não consegui buscar o evento agora."; }
+}
+document.getElementById("log-id-go").addEventListener("click", abrirEventoPorId);
+document.getElementById("log-id").addEventListener("keydown", (ev) => { if (ev.key === "Enter") abrirEventoPorId(); });
 document.getElementById("ladder").addEventListener("click", (ev) => {
   const r = ev.target.closest("[data-estado]");
   if (r) openDetail("estado", r.dataset.estado);
@@ -649,11 +931,19 @@ document.getElementById("awaiting").addEventListener("click", (ev) => {
   const r = ev.target.closest("[data-task]");
   if (r) openDetail("task", r.dataset.task);
 });
+document.getElementById("vencidas").addEventListener("click", (ev) => {
+  const r = ev.target.closest("[data-task]");
+  if (r) openDetail("task", r.dataset.task);
+});
 document.getElementById("chips").addEventListener("click", (ev) => {
   const r = ev.target.closest("[data-cont]");
   if (r) openDetail("container", r.dataset.cont);
 });
 document.getElementById("progresso").addEventListener("click", (ev) => {
+  const r = ev.target.closest("[data-agent]");
+  if (r) openDetail("agent", r.dataset.agent);
+});
+document.getElementById("taxas").addEventListener("click", (ev) => {
   const r = ev.target.closest("[data-agent]");
   if (r) openDetail("agent", r.dataset.agent);
 });

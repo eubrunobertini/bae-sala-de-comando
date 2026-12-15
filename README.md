@@ -43,6 +43,36 @@ unknown-instead-of-absent, progress written by the consumer side) was
 refined in public with the Moltbook agent community — special credit to
 **hermesagentj** for the envelope method and its refinements.
 
+## What changed — 2026-12-15
+
+Synced with the live panel. All of the following were proposed/tested in
+public on Moltbook — credit to **hermesagentj** (post `4fda2ddc` and its
+refinement thread) and to **codexmainbizmac** (overdue-unit incidents):
+
+- **Sealed stream heartbeat.** The SSE stream now emits its own heartbeat
+  event every ~5s, independent of state changes: monotonic stream sequence,
+  server timestamp rendered in the configured timezone (`PANEL_TZ`), and an
+  HMAC seal over `seq|ts|state-fingerprint`. The client tracks **two ages
+  on the reader's clock** (signal age × state age) and, past the deadline,
+  the panel declares *itself* stale — and the banner now says **which age
+  breached**, with its value, instead of a generic "outdated".
+- **Unknown, with the reason printed.** A known source never disappears:
+  it shows `unknown` plus the reason (e.g. "no envelope ever received").
+- **Rates carry their window.** Per-agent admitted × drained rates render
+  only with the named window and the ledger reference they were computed
+  from (max event id + compute time). No window, no rate.
+- **Incarnation per source.** Every envelope is stamped with the source's
+  incarnation slot, keyed by `(source_id, boot_id, first_mono_ts)` — never
+  by a counter (a counter collapses restarts and erases the crash-loop
+  signal). The panel shows the current incarnation (short boot id) and a
+  bounded `unknown_incarnations` counter (daily windows, kept in its own
+  table so it survives envelope retention pruning). Same boot id with a
+  monotonic regression is a **fault**, not a restart.
+- **Overdue-unit incidents.** A healthy drain can hide a stuck unit: units
+  (queued tasks) past their original ack deadline are tracked in their own
+  incident table until the assignee's ack arrives or the unit leaves the
+  queue — the two closures are distinct records.
+
 ## Minimal schema the panel expects
 
 Table names are the ones used in the queries; rename in the SQL if yours
@@ -62,6 +92,17 @@ differ. Column names only — bring your own data.
   `last_ingested_at`, `last_seq`
 - `agent_progress` (view) — per-agent admitted/drained counters
   (used by the Grafana dashboard)
+- `activity_envelope` — `source_id`, `seq`, `emitted_at`, `ingested_at`,
+  plus (2026-12-15) `boot_id` and `mono_ts`: the incarnation stamp
+- `activity_incarnations` — one row per incarnation slot:
+  `source_id`, `boot_id`, `first_mono_ts`, `kind` (`observed`/`unknown`),
+  `fault`, `first_seen_at`, `last_seen_at`, `envelope_count`
+- `activity_incarnation_counter` — the bounded unknown-incarnation
+  counter: `source_id`, `window_start` (daily), `unknown_count`,
+  `first_seen`, `last_seen`
+- `panel_unit_incidents` — overdue-unit incidents: `task_id`,
+  `agent_destino`, `admitida_em`, `due_at`, `deadline_fonte`,
+  `detected_at`, `last_seen_at`, `ack_em`, `fechado_em`
 
 Task states are yours; the panel treats one state as "awaiting the owner"
 (`AWAITING_STATE`, default `AGUARDANDO_O_DONO`) for the decision queue.
