@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BAE // SALA DE COMANDO</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: #04070c; color: #c9d6e2; font-family: ui-monospace, Menlo, Consolas, monospace; }
+  body { padding: 6px; font-size: 12px; }
+  .topbar { display: flex; justify-content: space-between; align-items: center;
+            border: 1px solid #1c2836; background: #070c13; padding: 6px 10px; }
+  .topbar .logo { color: #39c2d7; font-weight: 700; letter-spacing: 2px; font-size: 14px; }
+  .topbar .logo b { color: #e8f2fa; }
+  .live { color: #35d07f; } .live .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+            background: #35d07f; margin-right: 5px; animation: blink 1.2s infinite; }
+  .live.poll { color: #f5a623; } .live.poll .dot { background: #f5a623; }
+  .live.off { color: #e5534b; } .live.off .dot { background: #e5534b; animation: none; opacity: .55; }
+  @keyframes blink { 0%,100% { opacity: 1; } 50% { opacity: .25; } }
+  .muted { color: #5f7488; }
+  .ticker-wrap { border: 1px solid #1c2836; border-top: none; background: #05090f; overflow: hidden;
+                 white-space: nowrap; height: 24px; position: relative; }
+  .ticker { display: inline-block; padding: 5px 0; will-change: transform; }
+  .ticker span { margin-right: 26px; color: #8fa6bb; }
+  .ticker b { color: #39c2d7; font-weight: 600; } .ticker .tp { color: #e8f2fa; }
+  .grid { display: grid; grid-template-columns: 1fr 300px; gap: 6px; margin-top: 6px; }
+  @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+  .panel { border: 1px solid #1c2836; background: #070c13; }
+  .panel h2 { font-size: 10px; letter-spacing: 2px; color: #5f7488; padding: 6px 8px;
+              border-bottom: 1px solid #1c2836; font-weight: 600; }
+  .panel h2 b { color: #c9d6e2; }
+  #net { width: 100%; height: 380px; display: block; background: radial-gradient(ellipse at center, #0a1420 0%, #05090f 70%); }
+  .ladder { padding: 4px 0; }
+  .lrow { display: flex; align-items: center; gap: 8px; padding: 4px 8px; }
+  .lrow .name { width: 150px; letter-spacing: 1px; color: #8fa6bb; font-size: 11px; }
+  .lrow .bar { flex: 1; height: 8px; background: #0d1620; position: relative; }
+  .lrow .bar i { position: absolute; left: 0; top: 0; bottom: 0; background: #39c2d7; transition: width .7s ease; }
+  .lrow .num { width: 44px; text-align: right; font-size: 14px; color: #e8f2fa; }
+  .lrow.hot .name { color: #f5a623; } .lrow.hot .num { color: #f5a623; font-weight: 700; }
+  .lrow.hot .bar i { background: #f5a623; }
+  .lrow.ok .bar i { background: #35d07f; } .lrow.run .bar i { background: #35d07f; }
+  .await { padding: 4px 0; max-height: 300px; overflow: hidden; }
+  .arow { padding: 5px 8px; border-bottom: 1px dashed #12202f; }
+  .arow .tid { color: #f5a623; font-size: 11px; }
+  .arow .who { color: #5f7488; font-size: 10px; float: right; }
+  .arow .subj { color: #c9d6e2; font-size: 11px; display: block; margin-top: 1px; }
+  .log { padding: 4px 0; height: 190px; overflow: hidden; }
+  .erow { padding: 2.5px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .erow .h { color: #5f7488; } .erow .a { color: #39c2d7; } .erow .t { color: #e8f2fa; }
+  .erow .k { color: #8fa6bb; }
+  .erow.new { animation: newrow 1.4s ease-out; }
+  @keyframes newrow { 0% { background: rgba(57,194,215,.22); } 100% { background: transparent; } }
+  .strip { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+  .metric { flex: 1; min-width: 110px; border: 1px solid #1c2836; background: #070c13; padding: 6px 8px; }
+  .metric .k { font-size: 9px; letter-spacing: 2px; color: #5f7488; }
+  .metric .v { font-size: 17px; color: #e8f2fa; margin-top: 2px; }
+  .metric .v small { font-size: 10px; color: #5f7488; }
+  .green { color: #35d07f !important; } .amber { color: #f5a623 !important; } .gray { color: #5f7488 !important; }
+  .cyan { color: #39c2d7 !important; } .orange { color: #e8833a !important; }
+  /* ---------- interativo: tudo clicavel + painel de detalhe ---------- */
+  .clk { cursor: pointer; }
+  .clk:hover { background: rgba(57,194,215,.10); }
+  .ticker span[data-ev] { cursor: pointer; }
+  .ticker span[data-ev]:hover b, .ticker span[data-ev]:hover .tp { color: #fff; }
+  .lrow.clk:hover .name { color: #e8f2fa; }
+  .chips { display: flex; flex-wrap: wrap; gap: 4px; padding: 6px 8px; }
+  .chip { border: 1px solid #1c2836; background: #05090f; padding: 3px 7px; font-size: 10px;
+          color: #8fa6bb; cursor: pointer; white-space: nowrap; }
+  .chip:hover { border-color: #39c2d7; color: #e8f2fa; }
+  .chip .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%;
+               background: #44586c; margin-right: 5px; }
+  .chip.up { color: #c9d6e2; } .chip.up .dot { background: #35d07f; }
+  .overlay { position: fixed; inset: 0; background: rgba(2,5,9,.8); display: none; z-index: 60; }
+  .overlay.open { display: block; }
+  .sheet { position: absolute; top: 3%; left: 50%; transform: translateX(-50%);
+           width: min(880px, 95vw); max-height: 93vh; overflow: auto;
+           background: #070c13; border: 1px solid #2b3e52; }
+  .sheet header { position: sticky; top: 0; z-index: 2; background: #0a121d;
+                  border-bottom: 1px solid #1c2836; padding: 8px 10px;
+                  display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .sheet header .ttl { color: #e8f2fa; font-size: 13px; letter-spacing: 1px; word-break: break-all; }
+  .sheet .x { background: none; border: 1px solid #2b3e52; color: #c9d6e2; font: inherit;
+              font-size: 11px; padding: 3px 10px; cursor: pointer; white-space: nowrap; }
+  .sheet .x:hover { border-color: #39c2d7; color: #fff; }
+  .dbody { padding: 10px 12px 14px; font-size: 12px; line-height: 1.55; }
+  .dbody h3 { font-size: 10px; letter-spacing: 2px; color: #5f7488; margin: 14px 0 4px; font-weight: 600; }
+  .dbody h3:first-child { margin-top: 0; }
+  .dbody .kv { color: #8fa6bb; } .dbody .kv b { color: #e8f2fa; font-weight: 600; }
+  .dbody .txt { color: #c9d6e2; white-space: pre-wrap; word-break: break-word; }
+  .dbody pre { background: #04070c; border: 1px solid #12202f; padding: 8px; overflow: auto;
+               white-space: pre-wrap; word-break: break-word; font-size: 11px;
+               color: #a9c3d9; max-height: 320px; }
+  .ditem { padding: 6px 8px; border-bottom: 1px dashed #12202f; cursor: pointer; }
+  .ditem:hover { background: rgba(57,194,215,.08); }
+  .ditem .s { color: #5f7488; font-size: 10px; }
+  .ditem .m { color: #e8f2fa; }
+  .pill { display: inline-block; border: 1px solid #2b3e52; padding: 0 7px; border-radius: 9px;
+          font-size: 10px; color: #39c2d7; letter-spacing: 1px; }
+  .pill.hot { color: #f5a623; border-color: #6b4d14; } .pill.ok { color: #35d07f; border-color: #1d5c3a; }
+  .counts { color: #8fa6bb; } .counts b { color: #e8f2fa; }
+</style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="logo">BAE <b>// SALA DE COMANDO</b></div>
+    <div class="muted" id="clock">--:--:--</div>
+    <div class="live off" id="live-ind"><span class="dot"></span><span id="live-txt">CONECTANDO</span></div>
+  </div>
+  <div class="ticker-wrap"><div class="ticker" id="ticker"></div></div>
+
+  <div class="grid">
+    <div class="panel">
+      <h2>REDE DE AGENTES — <b>FLUXO DE TASKS (7 DIAS)</b> · VERDE = FONTE ATIVA AGORA · CINZA = DESCONHECIDO · <b>CLIQUE NUM AGENTE P/ ABRIR A FICHA</b></h2>
+      <canvas id="net"></canvas>
+    </div>
+    <div>
+      <div class="panel">
+        <h2>ESCADA DE ESTADOS — <b>TASKS</b> · CLIQUE P/ LISTAR</h2>
+        <div class="ladder" id="ladder"></div>
+      </div>
+      <div class="panel" style="margin-top:6px">
+        <h2>AGUARDANDO <b style="color:#f5a623">O DONO</b> · CLIQUE P/ ABRIR</h2>
+        <div class="await" id="awaiting"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid" style="grid-template-columns:1fr">
+    <div class="panel">
+      <h2>AGENT LOG — <b>ÚLTIMOS EVENTOS DO LEDGER</b> · CLIQUE NUMA LINHA P/ ABRIR O EVENTO</h2>
+      <div class="log" id="log"></div>
+    </div>
+  </div>
+
+  <div class="strip">
+    <div class="metric"><div class="k">CONTÊINERES UP</div><div class="v" id="m-cont">—</div></div>
+    <div class="metric"><div class="k">DISCO DO HOST</div><div class="v" id="m-disco">—</div></div>
+    <div class="metric"><div class="k">ATIVIDADE · ÚLTIMO SEQ</div><div class="v" id="m-seq">—</div></div>
+    <div class="metric"><div class="k">LAG MÉDIO (10 MIN)</div><div class="v" id="m-lag">—</div></div>
+    <div class="metric"><div class="k">FONTE HERMES-WORKER</div><div class="v" id="m-fonte">—</div></div>
+    <div class="metric"><div class="k">ATUALIZADO</div><div class="v" id="m-upd">—</div></div>
+  </div>
+
+  <div class="panel" style="margin-top:6px">
+    <h2>CONTÊINERES — <b>CLIQUE P/ DETALHE</b></h2>
+    <div class="chips" id="chips"><span class="muted">carregando…</span></div>
+  </div>
+
+  <div class="panel" style="margin-top:6px">
+    <h2>PROGRESSO — <b>QUEM ESTÁ ENTREGANDO</b> · TASKS CONCLUÍDAS EM 24H E EM 7 DIAS · EVENTOS EM 24H · CLIQUE P/ ABRIR A FICHA DO AGENTE</h2>
+    <div class="chips" id="progresso"><span class="muted">carregando…</span></div>
+  </div>
+
+  <div class="overlay" id="overlay">
+    <div class="sheet">
+      <header>
+        <button class="x" id="d-back" style="visibility:hidden">‹ VOLTAR</button>
+        <div class="ttl" id="d-title">DETALHE</div>
+        <button class="x" id="d-close">FECHAR ✕</button>
+      </header>
+      <div class="dbody" id="d-body">carregando…</div>
+    </div>
+  </div>
+
+<script>
+// Template config: set to the source_id of your primary agent (used for the headline status).
+const MAIN_SOURCE = "main-agent";
+let NET = { nodes: [], edges: [] };
+let NETPOS = {};
+let PULSES = [];
+const ORDER = [
+  ["FEITO", "ok"], ["EM_ANDAMENTO", "run"], ["AGUARDANDO_O_DONO", "hot"],
+  ["PENDENTE", ""], ["AGUARDANDO_ATIVACAO", ""], ["RETRY_INFRA", ""],
+  ["DLQ", ""], ["DLQ_INFRA", ""], ["DLQ_NEGOCIO", ""], ["CANCELADO", ""]
+];
+
+function esc(s) { return String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+
+/* ---------- numeros com transicao (sem piscar) ---------- */
+function tweenNum(el, to) {
+  if (typeof to !== "number" || !isFinite(to)) { el.textContent = "—"; el._v = null; return; }
+  const from = (typeof el._v === "number") ? el._v : (parseInt(el.textContent, 10) || 0);
+  el._v = to;
+  const token = (el._tok = (el._tok || 0) + 1);
+  if (from === to) { el.textContent = String(to); return; }
+  const t0 = performance.now(), dur = 650;
+  requestAnimationFrame(function step(t) {
+    if (el._tok !== token) return;
+    const k = Math.min(1, (t - t0) / dur);
+    el.textContent = String(Math.round(from + (to - from) * (1 - Math.pow(1 - k, 3))));
+    if (k < 1) requestAnimationFrame(step); else el.textContent = String(to);
+  });
+}
+
+/* ---------- ticker: rolagem continua por JS (nunca reinicia) ---------- */
+const tickerSt = { html: "", offset: 0, last: 0, speed: 55, hover: false }; // px/s
+function setTicker(events) {
+  const html = (events || []).map(e =>
+    `<span data-ev="${e.id}" title="clique p/ abrir o evento"><b>${esc(e.agente)}</b> <span class="tp">${esc(e.tipo)}</span> ${esc(e.task)} <span class="muted">${esc(e.hora)}</span></span>`).join("");
+  if (html === tickerSt.html) return;
+  tickerSt.html = html;
+  document.getElementById("ticker").innerHTML = html + html; // duplicado p/ loop continuo
+}
+function stepTicker(t) {
+  const el = document.getElementById("ticker");
+  const cycle = el.scrollWidth / 2;
+  if (cycle > 0) {
+    if (tickerSt.last && !tickerSt.hover) tickerSt.offset += tickerSt.speed * Math.min(0.1, (t - tickerSt.last) / 1000);
+    if (tickerSt.offset >= cycle) tickerSt.offset %= cycle;
+    el.style.transform = `translateX(${-tickerSt.offset}px)`;
+  }
+  tickerSt.last = t;
+}
+
+/* ---------- escada de estados: linhas persistentes, barra e numero transitam ---------- */
+const ladderRows = new Map();
+function renderLadder(st) {
+  const box = document.getElementById("ladder");
+  const max = Math.max(1, ...Object.values(st || {}));
+  const seen = new Set();
+  for (const [name, cls] of ORDER) {
+    if (!(name in st)) continue;
+    seen.add(name);
+    let r = ladderRows.get(name);
+    if (!r) {
+      const row = document.createElement("div");
+      row.className = "lrow clk " + cls;
+      row.dataset.estado = name;
+      row.title = "clique p/ listar as tasks neste estado";
+      row.innerHTML = `<div class="name">${name.replaceAll("_", " ")}</div><div class="bar"><i style="width:0%"></i></div><div class="num">0</div>`;
+      box.appendChild(row);
+      r = { row, bar: row.querySelector("i"), num: row.querySelector(".num") };
+      ladderRows.set(name, r);
+    }
+    r.bar.style.width = (st[name] * 100 / max).toFixed(1) + "%";
+    tweenNum(r.num, st[name]);
+  }
+  for (const [name, r] of Array.from(ladderRows)) {
+    if (!seen.has(name)) { r.row.remove(); ladderRows.delete(name); }
+  }
+  let empty = document.getElementById("ladder-empty");
+  if (!seen.size && !empty) {
+    empty = document.createElement("div");
+    empty.id = "ladder-empty"; empty.className = "erow muted"; empty.textContent = "sem dados";
+    box.appendChild(empty);
+  } else if (seen.size && empty) { empty.remove(); }
+}
+
+/* ---------- aguardando: so reconstrói quando muda ---------- */
+let lastAwait = "__init__";
+function renderAwaiting(aw) {
+  const list = Array.isArray(aw) ? aw : [];
+  const key = JSON.stringify(list);
+  if (key === lastAwait) return;
+  lastAwait = key;
+  document.getElementById("awaiting").innerHTML = list.map(a =>
+    `<div class="arow clk" data-task="${esc(a.task)}" title="clique p/ abrir a task"><span class="tid">${esc(a.task)}</span><span class="who">${esc(a.destino)} · ${esc(a.desde)}</span>` +
+    `<span class="subj">${esc(a.assunto)}</span></div>`).join("") || '<div class="erow muted">nada aguardando</div>';
+}
+
+/* ---------- agent log: so entram as linhas novas (com destaque) ---------- */
+let lastLogId = 0;
+function logRow(e, isNew) {
+  const div = document.createElement("div");
+  div.className = "erow clk" + (isNew ? " new" : "");
+  div.dataset.ev = e.id;
+  div.title = "clique p/ abrir o evento";
+  div.innerHTML = `<span class="h">${esc(e.hora)}</span> <span class="a">${esc(e.agente)}</span> ` +
+    `<span class="t">${esc(e.tipo)}</span> <span class="k">${esc(e.task)}</span>`;
+  return div;
+}
+function renderLog(events) {
+  const box = document.getElementById("log");
+  if (!events || !events.length) return;
+  if (!lastLogId) {
+    box.innerHTML = "";
+    for (const e of events) box.appendChild(logRow(e, false));
+  } else {
+    const fresh = events.filter(e => e.id > lastLogId);
+    for (const e of fresh.slice().reverse()) box.prepend(logRow(e, true));
+    while (box.children.length > 20) box.removeChild(box.lastChild);
+  }
+  lastLogId = Math.max(lastLogId, events[0].id);
+}
+
+/* ---------- metricas ---------- */
+function renderMetrics(d) {
+  const m = d.metricas || {};
+  const c = m.conteineres && !m.conteineres.erro ? m.conteineres : null;
+  document.getElementById("m-cont").innerHTML = c ? `${c.up}<small> / ${c.total}</small>` : "—";
+  renderChips(c);
+  document.getElementById("m-disco").innerHTML = m.disco_pct != null ? `${m.disco_pct}<small>% · ${m.disco_livre_gb} GB livres</small>` : "—";
+  tweenNum(document.getElementById("m-seq"), typeof m.ultimo_seq === "number" ? m.ultimo_seq : null);
+  document.getElementById("m-lag").innerHTML = typeof m.lag_ms === "number" ? `${m.lag_ms}<small> ms</small>` : "—";
+  const hw = (Array.isArray(d.atividade) ? d.atividade : []).find(a => a.fonte === MAIN_SOURCE);
+  const f = document.getElementById("m-fonte");
+  if (hw) {
+    // status v2 (live_activity_status): advancing/idle/frozen/stale + legados ativa/unknown
+    if (hw.estado === "alive_advancing") { f.textContent = "AVANÇANDO"; f.className = "v green"; }
+    else if (hw.estado === "ativa") { f.textContent = "ATIVA"; f.className = "v green"; }
+    else if (hw.estado === "alive_idle") { f.textContent = "SEM AVANÇO"; f.className = "v amber"; }
+    else if (hw.estado === "frozen") { f.textContent = "CONGELADO"; f.className = "v cyan"; }
+    else if (hw.estado === "stale") { f.textContent = "STALE"; f.className = "v orange"; }
+    else { f.textContent = "DESCONHECIDA"; f.className = "v gray"; }
+  } else { f.textContent = "—"; f.className = "v"; }
+}
+
+/* ---------- progresso: heartbeat mostra vida; isto mostra entrega ---------- */
+let lastProgresso = "";
+function renderProgresso(lista) {
+  const box = document.getElementById("progresso");
+  if (!box) return;
+  const key = JSON.stringify(lista || null);
+  if (key === lastProgresso) return;
+  lastProgresso = key;
+  if (!Array.isArray(lista) || !lista.length) { box.innerHTML = '<span class="muted">sem progresso registrado no período</span>'; return; }
+  box.innerHTML = lista.map(p =>
+    `<span class="chip" data-agent="${esc(p.agente)}" title="clique p/ abrir a ficha do agente"><b>${esc(p.agente)}</b>&nbsp;· ${p.feito_24h} concluída(s) em 24h · ${p.feito_7d} em 7 dias · ${p.eventos_24h} evento(s) em 24h</span>`).join("");
+}
+
+/* ---------- aplica um estado completo (SSE ou polling) ---------- */
+function applyState(d) {
+  if (!d || d.erro) return;
+  setTicker(d.ticker || []);
+  renderLadder(d.estados && !d.estados.erro ? d.estados : {});
+  renderAwaiting(d.aguardando);
+  renderLog(d.log || []);
+  renderMetrics(d);
+  renderProgresso(d.progresso);
+  if (d.rede && d.rede.nodes) NET = d.rede;
+  if (Array.isArray(d.pulsos)) {
+    const now = performance.now();
+    for (const p of d.pulsos) PULSES.push({ de: p.de, para: p.para, t0: now });
+  }
+  document.getElementById("m-upd").textContent = new Date().toLocaleTimeString("pt-BR");
+  refreshDetail(); // se um detalhe estiver aberto, ele acompanha ao vivo
+}
+
+/* ---------- rede: loop continuo; nos ativos pulsam, pulsos viajam nas arestas ---------- */
+function drawNet(t) {
+  const cv = document.getElementById("net");
+  const ctx = cv.getContext("2d");
+  const W = cv.clientWidth, H = cv.clientHeight;
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  ctx.clearRect(0, 0, W, H);
+  const nodes = NET.nodes || [], edges = NET.edges || [];
+  if (!nodes.length) { ctx.fillStyle = "#5f7488"; ctx.fillText("sem dados da rede", 12, 20); return; }
+  const cx = W / 2, cy = H / 2, R = Math.min(W, H) / 2 - 46;
+  const pos = {};
+  nodes.forEach((n, i) => {
+    if (i === 0) pos[n.nome] = [cx, cy];
+    else { const a = (i - 1) / (nodes.length - 1) * Math.PI * 2 - Math.PI / 2; pos[n.nome] = [cx + R * Math.cos(a), cy + R * Math.sin(a)]; }
+  });
+  NETPOS = pos; // p/ hit-test do clique nos nos
+  const maxE = Math.max(1, ...edges.map(e => e.peso));
+  for (const e of edges) {
+    const a = pos[e.de], b = pos[e.para]; if (!a || !b) continue;
+    ctx.strokeStyle = `rgba(57,194,215,${0.08 + 0.35 * e.peso / maxE})`;
+    ctx.lineWidth = 1 + 2 * e.peso / maxE;
+    ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+  }
+  // pulsos viajando (task/evento novo entre dois agentes)
+  for (let i = PULSES.length - 1; i >= 0; i--) {
+    const p = PULSES[i];
+    const a = pos[p.de], b = pos[p.para];
+    if (!a || !b) { PULSES.splice(i, 1); continue; }
+    const k = (t - p.t0) / 1300;
+    if (k >= 1) { PULSES.splice(i, 1); continue; }
+    if (p.de === p.para) {
+      ctx.strokeStyle = `rgba(232,242,250,${0.7 * (1 - k)})`; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(a[0], a[1], 6 + 26 * k, 0, Math.PI * 2); ctx.stroke();
+    } else {
+      const x = a[0] + (b[0] - a[0]) * k, y = a[1] + (b[1] - a[1]) * k;
+      ctx.fillStyle = "rgba(57,194,215,.28)";
+      ctx.beginPath(); ctx.arc(x, y, 8, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#e8f2fa";
+      ctx.beginPath(); ctx.arc(x, y, 3.2, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  const maxN = Math.max(1, ...nodes.map(n => n.peso));
+  for (const n of nodes) {
+    const [x, y] = pos[n.nome];
+    const r = 4 + 9 * Math.sqrt(n.peso / maxN);
+    let fill = "#8fa6bb";
+    if (n.atividade === "ativa" || n.atividade === "alive_advancing") fill = "#35d07f";
+    else if (n.atividade === "alive_idle") fill = "#f5a623";
+    else if (n.atividade === "frozen") fill = "#39c2d7";
+    else if (n.atividade === "stale") fill = "#e8833a";
+    else if (n.atividade === "unknown") fill = "#44586c";
+    if (n.atividade === "ativa" || n.atividade === "alive_advancing") {
+      const pr = r + 4 + 5 * (0.5 + 0.5 * Math.sin(t / 350));
+      ctx.strokeStyle = "rgba(53,208,127,.55)"; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(x, y, pr, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.fillStyle = fill; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#c9d6e2"; ctx.font = "10px ui-monospace, monospace"; ctx.textAlign = "center";
+    ctx.fillText(n.nome, x, y + r + 12);
+  }
+}
+
+function frame(t) { stepTicker(t); drawNet(t); requestAnimationFrame(frame); }
+requestAnimationFrame(frame);
+
+/* ---------- conexao: SSE (tempo real) com fallback p/ polling de 2s ---------- */
+let es = null, esErrors = 0, pollingTimer = null, sseRetryTimer = null;
+
+function setLive(mode) {
+  const box = document.getElementById("live-ind");
+  const txt = document.getElementById("live-txt");
+  box.classList.remove("poll", "off");
+  if (mode === "sse") { txt.textContent = "TEMPO REAL"; }
+  else if (mode === "poll") { box.classList.add("poll"); txt.textContent = "AO VIVO · POLLING"; }
+  else { box.classList.add("off"); txt.textContent = "RECONECTANDO"; }
+}
+
+async function fetchState() {
+  const ctl = new AbortController();
+  const to = setTimeout(() => ctl.abort(), 8000); // polling antigo nao tinha timeout: travava em silencio
+  try {
+    const r = await fetch("/api/state", { cache: "no-store", signal: ctl.signal });
+    return await r.json();
+  } finally { clearTimeout(to); }
+}
+
+async function pollNow() { try { applyState(await fetchState()); } catch (e) { /* proxima rodada */ } }
+
+function startPolling() {
+  setLive("poll");
+  if (!pollingTimer) { pollNow(); pollingTimer = setInterval(pollNow, 2000); }
+}
+function stopPolling() { if (pollingTimer) { clearInterval(pollingTimer); pollingTimer = null; } }
+function stopSSE() { if (es) { try { es.close(); } catch (e) {} es = null; } }
+
+function scheduleSseRetry() {
+  if (sseRetryTimer) return;
+  sseRetryTimer = setTimeout(() => { sseRetryTimer = null; esErrors = 0; startSSE(); }, 15000);
+}
+
+function startSSE() {
+  stopPolling();
+  stopSSE();
+  setLive("off");
+  es = new EventSource("/stream");
+  es.onopen = () => { esErrors = 0; setLive("sse"); };
+  es.onmessage = (ev) => { try { applyState(JSON.parse(ev.data)); } catch (e) {} };
+  es.onerror = () => {
+    esErrors++;
+    if (esErrors >= 2) { stopSSE(); setLive("poll"); startPolling(); scheduleSseRetry(); }
+  };
+}
+
+/* relogio independente da rede */
+function clockTick() { document.getElementById("clock").textContent = new Date().toLocaleTimeString("pt-BR"); }
+clockTick(); setInterval(clockTick, 1000);
+
+/* ---------- fita de conteineres (chips clicaveis) ---------- */
+let lastChips = "__init__";
+function renderChips(c) {
+  const box = document.getElementById("chips");
+  if (!box) return;
+  const lista = c && Array.isArray(c.lista) ? c.lista : null;
+  const key = JSON.stringify(lista);
+  if (key === lastChips) return;
+  lastChips = key;
+  if (!lista || !lista.length) { box.innerHTML = '<span class="muted">sem dados de contêineres</span>'; return; }
+  box.innerHTML = lista.map(x =>
+    `<span class="chip${x.up ? " up" : ""}" data-cont="${esc(x.nome)}" title="${esc(x.status)}"><span class="dot"></span>${esc(x.nome)}</span>`).join("");
+}
+
+/* ---------- painel de detalhe (modal dentro da pagina) ---------- */
+let detailStack = [];
+let detailBusy = false;
+let detailLastLoad = 0;
+
+function pretty(v) {
+  if (v == null) return "";
+  if (typeof v === "string") return v;
+  try { return JSON.stringify(v, null, 2); } catch (e) { return String(v); }
+}
+function fmtISO(iso) {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  return isNaN(d) ? String(iso) : d.toLocaleString("pt-BR");
+}
+function pillEstado(est) {
+  const cls = est === "AGUARDANDO_O_DONO" ? "hot" : est === "FEITO" ? "ok" : "";
+  return `<span class="pill ${cls}">${esc(String(est || "").replaceAll("_", " "))}</span>`;
+}
+function fmtCounts(obj) {
+  const ks = Object.keys(obj || {});
+  if (!ks.length) return '<span class="muted">nenhuma</span>';
+  return ks.sort().map(k => `${esc(k.replaceAll("_", " "))}: <b>${obj[k]}</b>`).join(" · ");
+}
+
+function renderTaskDetail(d) {
+  const t = d.task;
+  let h = `<div class="kv">Assunto: <b>${esc(t.assunto || "")}</b></div>`;
+  h += `<div class="kv">Estado: ${pillEstado(t.estado)}</div>`;
+  h += `<div class="kv">Quem pediu: <b>${esc(t.agent_origem)}</b> · Quem executa: <b>${esc(t.agent_destino)}</b></div>`;
+  h += `<div class="kv">Criada em ${esc(t.criado_em)} · Atualizada em ${esc(t.atualizado_em)}</div>`;
+  h += `<div class="kv">Correlação: <b>${esc(t.correlation_id || "")}</b></div>`;
+  h += `<h3>O QUE É — OBJETIVO</h3><div class="txt">${esc(t.objetivo || "—")}</div>`;
+  if (t.resposta != null) h += `<h3>RESPOSTA</h3><pre>${esc(pretty(t.resposta))}</pre>`;
+  else h += `<h3>RESPOSTA</h3><div class="txt muted">ainda sem resposta registrada</div>`;
+  const evs = d.eventos || [];
+  h += `<h3>HISTÓRICO — EVENTOS DESTA TASK (${evs.length})</h3>`;
+  h += evs.map(e =>
+    `<div class="ditem" data-open-event="${e.id}"><span class="s">${esc(e.criado_em)}</span> ` +
+    `<span class="m">${esc(e.tipo_evento)}</span> <span class="s">por ${esc(e.agent_id)} · evento #${e.id} — clique p/ abrir</span></div>`).join("")
+    || '<div class="txt muted">nenhum evento ligado a esta task</div>';
+  return { title: "TASK — " + t.task_id, html: h };
+}
+
+function renderEventDetail(d) {
+  const e = d.evento;
+  let h = `<div class="kv">Tipo: <b>${esc(e.tipo_evento)}</b> · Agente: <b>${esc(e.agent_id)}</b></div>`;
+  h += `<div class="kv">Quando: <b>${esc(e.criado_em)}</b> · Evento #${e.id}</div>`;
+  h += `<div class="kv">Correlação: <b>${esc(e.correlation_id || "")}</b></div>`;
+  if (e.task_id) h += `<div class="ditem" data-open-task="${esc(e.task_id)}"><span class="s">task ligada</span> <span class="m">${esc(e.task_id)}</span> <span class="s">— clique p/ abrir a task</span></div>`;
+  if (d.task) {
+    const t = d.task;
+    h += `<h3>RESUMO DA TASK LIGADA</h3>`;
+    h += `<div class="kv">Assunto: <b>${esc(t.assunto || "")}</b></div>`;
+    h += `<div class="kv">Estado: ${pillEstado(t.estado)} · Quem pediu: <b>${esc(t.agent_origem)}</b> · Quem executa: <b>${esc(t.agent_destino)}</b></div>`;
+  }
+  h += `<h3>CONTEÚDO DO EVENTO (PAYLOAD)</h3><pre>${esc(pretty(e.payload))}</pre>`;
+  return { title: "EVENTO #" + e.id + " — " + e.tipo_evento, html: h };
+}
+
+function renderAgentDetail(d) {
+  let h = "";
+  if (d.atividade) {
+    const est = d.atividade_v2 || d.atividade.estado;
+    h += `<div class="kv">Atividade agora: <b>${esc(est)}</b> · último seq ${d.atividade.ultimo_seq} · último sinal há ${d.atividade.segundos}s</div>`;
+  } else {
+    h += `<div class="kv">Atividade agora: <b>sem coletor de atividade</b> (não dá pra afirmar se está ativo)</div>`;
+  }
+  if (d.progresso) {
+    h += `<h3>PROGRESSO — ENTREGA RECENTE (HEARTBEAT MOSTRA VIDA; ISTO MOSTRA ENTREGA)</h3>`;
+    h += `<div class="counts">Tasks concluídas nas últimas 24h: <b>${d.progresso.feito_24h}</b> · nos últimos 7 dias: <b>${d.progresso.feito_7d}</b> · eventos nas últimas 24h: <b>${d.progresso.eventos_24h}</b></div>`;
+  }
+  h += `<h3>TASKS COMO RESPONSÁVEL (DESTINO)</h3><div class="counts">${fmtCounts(d.como_destino)}</div>`;
+  h += `<h3>TASKS COMO ORIGEM (ELE PEDIU)</h3><div class="counts">${fmtCounts(d.como_origem)}</div>`;
+  const ts = d.ultimas_tasks || [];
+  h += `<h3>ÚLTIMAS TASKS DELE (${ts.length})</h3>`;
+  h += ts.map(t =>
+    `<div class="ditem" data-open-task="${esc(t.task_id)}"><span class="m">${esc(t.task_id)}</span> ${pillEstado(t.estado)}` +
+    `<div>${esc(t.assunto || "")}</div><span class="s">pedida por ${esc(t.agent_origem)} · atualizada ${esc(t.atualizado_em)}</span></div>`).join("")
+    || '<div class="txt muted">nenhuma task recente</div>';
+  const evs = d.ultimos_eventos || [];
+  h += `<h3>ÚLTIMOS EVENTOS DELE (${evs.length})</h3>`;
+  h += evs.map(e =>
+    `<div class="ditem" data-open-event="${e.id}"><span class="s">${esc(e.criado_em)}</span> ` +
+    `<span class="m">${esc(e.tipo_evento)}</span> <span class="s">${esc(e.task_id || "")} · #${e.id}</span></div>`).join("")
+    || '<div class="txt muted">nenhum evento recente</div>';
+  return { title: "AGENTE — " + d.agente, html: h };
+}
+
+function renderEstadoList(d) {
+  const ts = d.tasks || [];
+  let h = `<div class="kv">${ts.length} task(s) neste estado, mais recentes primeiro (limite de 50)</div>`;
+  h += ts.map(t =>
+    `<div class="ditem" data-open-task="${esc(t.task_id)}"><span class="m">${esc(t.task_id)}</span>` +
+    `<div>${esc(t.assunto || "")}</div><span class="s">${esc(t.agent_origem)} → ${esc(t.agent_destino)} · atualizada ${esc(t.atualizado_em)}</span></div>`).join("")
+    || '<div class="txt muted">nenhuma task neste estado</div>';
+  return { title: "TASKS — " + String(d.estado || "").replaceAll("_", " "), html: h };
+}
+
+function renderContainerDetail(d) {
+  let h = `<div class="kv">Estado: ${d.rodando ? '<span class="pill ok">RODANDO</span>' : '<span class="pill hot">PARADO</span>'} <span class="muted">(${esc(d.status || "")})</span></div>`;
+  h += `<div class="kv">Imagem: <b>${esc(d.imagem || "—")}</b></div>`;
+  h += `<div class="kv">Rodando desde: <b>${fmtISO(d.desde)}</b></div>`;
+  h += `<div class="kv">Criado em: <b>${fmtISO(d.criado_em)}</b></div>`;
+  h += `<div class="kv">Reinícios: <b>${d.reinicios ?? "—"}</b></div>`;
+  return { title: "CONTÊINER — " + d.nome, html: h };
+}
+
+async function api(path) {
+  const ctl = new AbortController();
+  const to = setTimeout(() => ctl.abort(), 12000);
+  try {
+    const r = await fetch(path, { cache: "no-store", signal: ctl.signal });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.erro || ("HTTP " + r.status));
+    return j;
+  } finally { clearTimeout(to); }
+}
+
+const LOADERS = {
+  task: async (id) => renderTaskDetail(await api("/api/task/" + encodeURIComponent(id))),
+  event: async (id) => renderEventDetail(await api("/api/event/" + id)),
+  agent: async (id) => renderAgentDetail(await api("/api/agent/" + encodeURIComponent(id))),
+  estado: async (est) => renderEstadoList(await api("/api/tasks?estado=" + encodeURIComponent(est))),
+  container: async (nome) => renderContainerDetail(await api("/api/container/" + encodeURIComponent(nome))),
+};
+
+async function loadCurrent(silent) {
+  const desc = detailStack[detailStack.length - 1];
+  if (!desc) return;
+  detailBusy = true;
+  const body = document.getElementById("d-body");
+  if (!silent) body.innerHTML = "carregando…";
+  try {
+    const out = await LOADERS[desc.kind](desc.arg);
+    if (!detailStack.length || detailStack[detailStack.length - 1] !== desc) return; // navegou p/ outro item
+    document.getElementById("d-title").textContent = out.title;
+    body.innerHTML = out.html;
+  } catch (e) {
+    if (!silent) body.innerHTML = `<div class="txt">Não consegui carregar este detalhe agora: ${esc(e.message || e)}</div>`;
+  } finally {
+    detailBusy = false;
+    detailLastLoad = Date.now();
+    document.getElementById("d-back").style.visibility = detailStack.length > 1 ? "visible" : "hidden";
+  }
+}
+
+function openDetail(kind, arg) {
+  detailStack.push({ kind, arg });
+  document.getElementById("overlay").classList.add("open");
+  loadCurrent(false);
+}
+function closeDetail() {
+  detailStack = [];
+  document.getElementById("overlay").classList.remove("open");
+}
+function refreshDetail() {
+  if (!detailStack.length || detailBusy) return;
+  if (Date.now() - detailLastLoad < 900) return;
+  loadCurrent(true);
+}
+setInterval(() => { if (detailStack.length) refreshDetail(); }, 2000);
+
+/* ---------- cliques em todos os blocos ---------- */
+document.getElementById("ticker").addEventListener("click", (ev) => {
+  const s = ev.target.closest("[data-ev]");
+  if (s) openDetail("event", +s.dataset.ev);
+});
+document.querySelector(".ticker-wrap").addEventListener("mouseenter", () => { tickerSt.hover = true; });
+document.querySelector(".ticker-wrap").addEventListener("mouseleave", () => { tickerSt.hover = false; });
+document.getElementById("log").addEventListener("click", (ev) => {
+  const r = ev.target.closest("[data-ev]");
+  if (r) openDetail("event", +r.dataset.ev);
+});
+document.getElementById("ladder").addEventListener("click", (ev) => {
+  const r = ev.target.closest("[data-estado]");
+  if (r) openDetail("estado", r.dataset.estado);
+});
+document.getElementById("awaiting").addEventListener("click", (ev) => {
+  const r = ev.target.closest("[data-task]");
+  if (r) openDetail("task", r.dataset.task);
+});
+document.getElementById("chips").addEventListener("click", (ev) => {
+  const r = ev.target.closest("[data-cont]");
+  if (r) openDetail("container", r.dataset.cont);
+});
+document.getElementById("progresso").addEventListener("click", (ev) => {
+  const r = ev.target.closest("[data-agent]");
+  if (r) openDetail("agent", r.dataset.agent);
+});
+document.getElementById("d-body").addEventListener("click", (ev) => {
+  const t = ev.target.closest("[data-open-task],[data-open-event],[data-open-agent]");
+  if (!t) return;
+  if (t.dataset.openTask) openDetail("task", t.dataset.openTask);
+  else if (t.dataset.openEvent) openDetail("event", +t.dataset.openEvent);
+  else if (t.dataset.openAgent) openDetail("agent", t.dataset.openAgent);
+});
+document.getElementById("d-close").addEventListener("click", closeDetail);
+document.getElementById("d-back").addEventListener("click", () => {
+  if (detailStack.length > 1) { detailStack.pop(); loadCurrent(false); }
+});
+document.getElementById("overlay").addEventListener("click", (ev) => {
+  if (ev.target.id === "overlay") closeDetail();
+});
+document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") closeDetail(); });
+
+/* rede: clique num no abre a ficha do agente */
+function netHit(ev) {
+  const cv = document.getElementById("net");
+  const rect = cv.getBoundingClientRect();
+  const x = ev.clientX - rect.left, y = ev.clientY - rect.top;
+  const nodes = NET.nodes || [];
+  const maxN = Math.max(1, ...nodes.map(n => n.peso));
+  for (const n of nodes) {
+    const p = NETPOS[n.nome];
+    if (!p) continue;
+    const r = 4 + 9 * Math.sqrt(n.peso / maxN) + 7;
+    if ((x - p[0]) ** 2 + (y - p[1]) ** 2 <= r * r) return n.nome;
+  }
+  return null;
+}
+document.getElementById("net").addEventListener("click", (ev) => {
+  const nome = netHit(ev);
+  if (nome) openDetail("agent", nome);
+});
+document.getElementById("net").addEventListener("mousemove", (ev) => {
+  ev.target.style.cursor = netHit(ev) ? "pointer" : "default";
+});
+
+/* primeira pintura imediata + abre o stream */
+pollNow();
+startSSE();
+</script>
+</body>
+</html>

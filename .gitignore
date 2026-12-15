@@ -1,0 +1,9 @@
+.env
+PARADA
+server.pid
+server.log
+__pycache__/
+*.pyc
+*.bak
+*.bak-*
+.DS_Store
