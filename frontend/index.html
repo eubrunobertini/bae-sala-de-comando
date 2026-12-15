@@ -62,6 +62,22 @@
   .vrow.oldest { background: rgba(229,72,77,.08); border: 1px solid #6e2730; }
   .vrow.oldest .tid { font-size: 13px; font-weight: 700; }
   .log { padding: 4px 0; height: 190px; overflow: hidden; }
+  /* ---------- processo ao vivo: terminal dos agentes ---------- */
+  .procbar { display: flex; gap: 6px; align-items: center; padding: 4px 8px; flex-wrap: wrap; }
+  .pf-chip, #proc-pause { background: #0a111c; border: 1px solid #1c2836; color: #8fa6bb; font: inherit; font-size: 10px; letter-spacing: 1px; padding: 3px 9px; cursor: pointer; }
+  .pf-chip:hover, #proc-pause:hover { color: #fff; border-color: #39c2d7; }
+  .pf-chip.on { color: #04070c; background: #39c2d7; border-color: #39c2d7; font-weight: 700; }
+  #proc-pause.on { color: #04070c; background: #f5a623; border-color: #f5a623; font-weight: 700; }
+  .proc { height: 230px; overflow-y: auto; padding: 4px 0; background: #04070c; }
+  .prow { padding: 1.5px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 11.5px; }
+  .prow .ph { color: #5f7488; } .prow .pa { font-weight: 700; } .prow .pt { color: #c9d6e2; }
+  .prow .prep { color: #f5a623; border: 1px solid #6b4e12; border-radius: 2px; padding: 0 4px; font-size: 10px; }
+  .ftag { font-size: 9px; letter-spacing: 1px; border: 1px solid #1c2836; padding: 0 4px; border-radius: 2px; color: #8fa6bb; }
+  .ftag.f-container { color: #4dd0e1; border-color: #4dd0e1; }
+  .ftag.f-muse { color: #e040fb; border-color: #e040fb; }
+  .ftag.f-externa { color: #ffd21f; border-color: #ffd21f; }
+  .ftag.f-sistema { color: #8fa6bb; border-color: #8fa6bb; }
+
   .logbusca { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; padding: 6px 8px 2px; }
   .logbusca input { background: #05090f; border: 1px solid #2b3e52; color: #e8f2fa;
                     padding: 5px 8px; font: inherit; font-size: 12px; border-radius: 3px; }
@@ -82,18 +98,60 @@
   .erow .h { color: #5f7488; } .erow .a { color: #39c2d7; } .erow .t { color: #e8f2fa; }
   .erow .k { color: #8fa6bb; }
   .erow .eid { color: #f5a623; font-weight: 700; } .ticker .eid { color: #f5a623; font-weight: 700; }
-  /* agent log em tabela: grade Nº DO EVENTO | HORÁRIO | AGENTE | AÇÃO | DOCUMENTO */
-  .loghead, #log .erow { display: grid; grid-template-columns: 64px 60px minmax(96px,150px) minmax(110px,180px) 1fr; column-gap: 10px; }
+  /* agent log em tabela: grade Nº | HORÁRIO | AGENTE | AÇÃO | DOCUMENTO |
+     PEDIDO/CONTEÚDO | MOTIVO | STATUS | RESULTADO | ORIGEM → DESTINO |
+     CORRELAÇÃO | DURAÇÃO (colunas de conteúdo: pedido do dono da frota, 15/12/2026) */
+  .loghead, #log .erow { display: grid; grid-template-columns: var(--col1,56px) var(--col2,54px) var(--col3,minmax(84px,128px)) var(--col4,minmax(124px,190px)) var(--col5,minmax(132px,1.05fr)) var(--col6,minmax(138px,1.55fr)) var(--col7,minmax(44px,.35fr)) var(--col8,minmax(86px,.75fr)) var(--col9,minmax(68px,.55fr)) var(--col10,minmax(116px,.95fr)) var(--col11,minmax(92px,.75fr)) var(--col12,56px); column-gap: 10px; }
+
+  .loghead > span { position: relative; }
+  .colgrip { position: absolute; top: 0; right: 0; width: 9px; height: 100%; cursor: col-resize; z-index: 6; }
+  .colgrip:hover { background: rgba(57,194,215,.28); }
+  .erow .ct { color: #c9d6e2; }
+  .erow .st { font-size: 11px; color: #8fa6bb; }
+  .erow .st.hot { color: #f5a623; } .erow .st.ok { color: #35d07f; } .erow .st.run { color: #39c2d7; }
+  .erow .rs { font-size: 11px; color: #8fa6bb; }
+  .erow .rs.ok { color: #35d07f; } .erow .rs.bad { color: #e5484d; }
+  .erow .rs.hot { color: #f5a623; } .erow .rs.run { color: #39c2d7; }
+  .erow .od { color: #8fa6bb; font-size: 11px; }
+  .erow .cr { color: #5f7488; font-size: 11px; }
+  .erow .du { color: #8fa6bb; font-size: 11px; text-align: right; }
+  /* telas estreitas: colunas de menor prioridade somem (o clique na linha
+     continua mostrando tudo no detalhe) */
+  @media (max-width: 1400px) {
+    .loghead, #log .erow { grid-template-columns: 56px 54px minmax(84px,128px) minmax(92px,148px) minmax(96px,.75fr) minmax(138px,1.9fr) minmax(72px,.65fr) minmax(86px,.75fr) minmax(68px,.55fr) minmax(116px,.95fr) 56px; }
+    .loghead > span:nth-child(11), #log .erow > span:nth-child(11) { display: none; }
+  }
+  @media (max-width: 1150px) {
+    .loghead, #log .erow { grid-template-columns: 56px 54px minmax(80px,118px) minmax(88px,132px) minmax(92px,.75fr) minmax(128px,1.8fr) minmax(84px,.75fr) minmax(66px,.55fr) minmax(108px,.9fr) 54px; }
+    .loghead > span:nth-child(7), #log .erow > span:nth-child(7) { display: none; }
+  }
+  @media (max-width: 900px) {
+    .loghead, #log .erow { grid-template-columns: 54px 52px minmax(70px,104px) minmax(80px,120px) minmax(84px,.8fr) minmax(110px,1.6fr) minmax(82px,.8fr) minmax(66px,.6fr); }
+    .loghead > span:nth-child(10), #log .erow > span:nth-child(10),
+    .loghead > span:nth-child(12), #log .erow > span:nth-child(12) { display: none; }
+  }
   .loghead { padding: 3px 8px; border-bottom: 1px solid #2b3e52; color: #5f7488; font-size: 10px; letter-spacing: 1.5px; white-space: nowrap; }
   .loghead > span { overflow: hidden; text-overflow: ellipsis; }
   #log .erow { white-space: normal; }
   #log .erow > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
   @media (max-width: 640px) {
-    .loghead, #log .erow { grid-template-columns: 54px 56px minmax(60px,84px) minmax(70px,100px) 1fr; column-gap: 6px; font-size: 11px; }
+    .loghead, #log .erow { grid-template-columns: 46px 48px minmax(52px,72px) minmax(60px,84px) minmax(80px,1.4fr) minmax(70px,.8fr); column-gap: 6px; font-size: 11px; }
     .loghead { letter-spacing: .5px; }
+    .loghead > span:nth-child(5), #log .erow > span:nth-child(5),
+    .loghead > span:nth-child(9), #log .erow > span:nth-child(9) { display: none; }
   }
   .erow.new { animation: newrow 1.4s ease-out; }
   @keyframes newrow { 0% { background: rgba(57,194,215,.22); } 100% { background: transparent; } }
+  /* divisorias arrastaveis entre os blocos (pedido do dono da frota, 15/12/2026):
+     arrastar redimensiona; duplo clique volta ao padrao; tamanhos ficam
+     salvos no navegador (localStorage) */
+  .split-v { cursor: col-resize; background: transparent; min-height: 40px; border-radius: 3px; }
+  .split-v:hover, .split-v.drag { background: rgba(57,194,215,.35); }
+  .split-h { height: 8px; cursor: row-resize; background: transparent; border-radius: 3px; margin: 1px 0 0; }
+  .split-h:hover, .split-h.drag { background: rgba(57,194,215,.35); }
+  body.resizing { user-select: none; }
+  body.resizing.col { cursor: col-resize; } body.resizing.row { cursor: row-resize; }
+  @media (max-width: 760px) { .split-v { display: none; } }
   .strip { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
   .metric { flex: 1; min-width: 110px; border: 1px solid #1c2836; background: #070c13; padding: 6px 8px; }
   .metric .k { font-size: 9px; letter-spacing: 2px; color: #5f7488; }
@@ -104,6 +162,15 @@
   /* ---------- interativo: tudo clicavel + painel de detalhe ---------- */
   .clk { cursor: pointer; }
   .clk:hover { background: rgba(57,194,215,.10); }
+
+  .blocks { display: flex; gap: 4px; align-items: center; padding: 6px 8px; overflow: hidden; min-height: 16px; }
+  .blk { width: 15px; height: 15px; border-radius: 3px; flex: none; cursor: pointer; display: inline-block; }
+  .blk:hover { outline: 2px solid #e8f2fa; outline-offset: 0; }
+  .legend { display: flex; flex-wrap: wrap; gap: 2px 14px; padding: 2px 8px 6px; font-size: 11px; color: #8fa6bb; }
+  .legend .sw { width: 10px; height: 10px; border-radius: 2px; display: inline-block; margin-right: 5px; vertical-align: -1px; }
+  .legend > span { white-space: nowrap; }
+  .legend .lg-title { color: #5f7488; font-weight: 700; letter-spacing: .06em; }
+
   .ticker span[data-ev] { cursor: pointer; }
   .ticker span[data-ev]:hover b, .ticker span[data-ev]:hover .tp { color: #fff; }
   .lrow.clk:hover .name { color: #e8f2fa; }
@@ -142,6 +209,50 @@
           font-size: 10px; color: #39c2d7; letter-spacing: 1px; }
   .pill.hot { color: #f5a623; border-color: #6b4d14; } .pill.ok { color: #35d07f; border-color: #1d5c3a; }
   .counts { color: #8fa6bb; } .counts b { color: #e8f2fa; }
+  /* ---------- JANELAS LIVRES estilo OBS + AREAS DE TRABALHO (15/12/2026) ---------- */
+  #wsbar { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 6px;
+           border: 1px solid #1c2836; background: #070c13; padding: 5px 8px; position: relative; z-index: 50; }
+  #wsbar .ws-label { color: #5f7488; font-size: 10px; letter-spacing: 2px; font-weight: 700; }
+  #wsbar .ws-hint { color: #5f7488; font-size: 10px; letter-spacing: 1px; }
+  #wsbar button { background: #0a111c; border: 1px solid #1c2836; color: #8fa6bb; font: inherit;
+                  font-size: 10px; letter-spacing: 1px; padding: 3px 9px; cursor: pointer; }
+  #wsbar button:hover { color: #fff; border-color: #39c2d7; }
+  #wsbar .ws-tab.on { color: #04070c; background: #39c2d7; border-color: #39c2d7; font-weight: 700; }
+  #blocks-menu { position: absolute; top: calc(100% + 4px); left: 8px; background: #0a111c;
+                 border: 1px solid #2b3e52; padding: 6px; display: none; z-index: 60; min-width: 250px;
+                 box-shadow: 0 8px 20px rgba(0,0,0,.5); }
+  #blocks-menu.on { display: block; }
+  #blocks-menu label { display: flex; gap: 6px; align-items: center; padding: 3px 4px; cursor: pointer;
+                       font-size: 11px; letter-spacing: 1px; color: #c9d6e2; }
+  #blocks-menu label:hover { background: #0d1622; }
+  #stage { position: relative; z-index: 0; margin-top: 6px; border: 1px dashed #14202e;
+           background: #03060a; min-height: 900px; }
+  .win { position: absolute; display: flex; flex-direction: column; border: 1px solid #2b3e52;
+         background: #070c13; box-shadow: 0 6px 18px rgba(0,0,0,.45); min-width: 220px; }
+  .win[data-win="vencidas"] { border-color: #4a1f24; }
+  .win-bar { display: flex; align-items: center; gap: 8px; padding: 5px 8px; background: #0d1622;
+             border-bottom: 1px solid #1c2836; cursor: grab; user-select: none; -webkit-user-select: none;
+             touch-action: none; flex: none; }
+  .win-bar:active { cursor: grabbing; }
+  .win-grip { color: #39c2d7; font-size: 11px; }
+  .win-title { font-size: 10px; letter-spacing: 2px; color: #8fa6bb; font-weight: 700; flex: 1;
+               white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .win-min { background: #0a111c; border: 1px solid #1c2836; color: #8fa6bb; font: inherit;
+             width: 24px; height: 18px; line-height: 1; cursor: pointer; flex: none; }
+  .win-min:hover { color: #fff; border-color: #39c2d7; }
+  .win-body { flex: 1; overflow: auto; min-height: 0; }
+  .win-body > .panel { border: none; }
+  .win-body > .strip { margin-top: 0; padding: 6px; }
+  .win-body .ticker-wrap { border: none; height: auto; white-space: normal; }
+  .win-rz { position: absolute; z-index: 6; display: block; }
+  .rz-n { top: -4px; left: 10px; right: 10px; height: 8px; cursor: ns-resize; }
+  .rz-s { bottom: -4px; left: 10px; right: 10px; height: 8px; cursor: ns-resize; }
+  .rz-e { right: -4px; top: 10px; bottom: 10px; width: 8px; cursor: ew-resize; }
+  .rz-w { left: -4px; top: 10px; bottom: 10px; width: 8px; cursor: ew-resize; }
+  .rz-ne { top: -5px; right: -5px; width: 12px; height: 12px; cursor: nesw-resize; }
+  .rz-sw { bottom: -5px; left: -5px; width: 12px; height: 12px; cursor: nesw-resize; }
+  .rz-nw { top: -5px; left: -5px; width: 12px; height: 12px; cursor: nwse-resize; }
+  .rz-se { bottom: -5px; right: -5px; width: 14px; height: 14px; cursor: nwse-resize; }
 </style>
 </head>
 <body>
@@ -152,7 +263,17 @@
     <div class="live off" id="live-ind"><span class="dot"></span><span id="live-txt">CONECTANDO</span></div>
   </div>
   <div id="stale-banner">⚠ PAINEL DESATUALIZADO (STALE) — o sinal de vida selado ou o estado pararam de se renovar além do prazo; os números na tela podem não refletir o agora.</div>
-  <div class="ticker-wrap"><div class="ticker" id="ticker"></div></div>
+  <div class="ticker-wrap"><div class="blocks" id="ticker" title="Faixa de atividade: cada bloco e um evento; a cor identifica o agente; clique no bloco abre o evento"></div><div class="legend" id="legend"></div></div>
+  <div id="wsbar">
+    <span class="ws-label">ÁREAS DE TRABALHO</span>
+    <span id="ws-tabs"></span>
+    <button type="button" id="ws-add">+ ÁREA</button>
+    <button type="button" id="ws-blocks">BLOCOS ▾</button>
+    <button type="button" id="ws-reset">RESTAURAR PADRÃO</button>
+    <span class="ws-hint">arraste as janelas pela barra de título · duplo clique na aba renomeia a área · menu BLOCOS abre/fecha janelas</span>
+    <div id="blocks-menu"></div>
+  </div>
+  <div id="stage"></div>
 
   <div class="grid" style="grid-template-columns:1fr">
     <div class="panel">
@@ -164,8 +285,24 @@
         <span class="msg" id="log-id-msg"></span>
       </div>
       <div class="logcount" id="log-count"></div>
-      <div class="loghead"><span>Nº DO EVENTO</span><span>HORÁRIO</span><span>AGENTE</span><span>AÇÃO</span><span>DOCUMENTO</span></div>
+      <div class="loghead"><span>Nº DO EVENTO</span><span>HORÁRIO</span><span>AGENTE</span><span>AÇÃO</span><span>DOCUMENTO</span><span>PEDIDO / CONTEÚDO</span><span>MOTIVO</span><span>STATUS</span><span>RESULTADO</span><span>ORIGEM → DESTINO</span><span>CORRELAÇÃO</span><span>DURAÇÃO</span></div>
       <div class="log" id="log"></div>
+    </div>
+  </div>
+
+  <div class="grid" style="grid-template-columns:1fr; margin-top:6px">
+    <div class="panel">
+      <h2>PROCESSO AO VIVO - <b>TERMINAL DOS AGENTES</b> · CONTAINERS = LOG REAL · MUSES = ACOES REGISTRADAS · EXTERNAS = ENTREGAS REGISTRADAS (SEM FEED AO VIVO) · CLIENTE = SO METADADOS</h2>
+      <div class="procbar">
+        <button class="pf-chip on" data-pf="todos" type="button">TODOS</button>
+        <button class="pf-chip" data-pf="container" type="button">CONTAINERS</button>
+        <button class="pf-chip" data-pf="muse" type="button">MUSES</button>
+        <button class="pf-chip" data-pf="externa" type="button">EXTERNAS</button>
+        <button class="pf-chip" data-pf="sistema" type="button">SISTEMA</button>
+        <button id="proc-pause" type="button">PAUSAR</button>
+        <span class="msg" id="proc-msg"></span>
+      </div>
+      <div class="proc" id="processo"><span class="muted">carregando...</span></div>
     </div>
   </div>
 
@@ -198,7 +335,7 @@
     <div class="metric"><div class="k">DISCO DO HOST</div><div class="v" id="m-disco">—</div></div>
     <div class="metric"><div class="k">ATIVIDADE · ÚLTIMO SEQ</div><div class="v" id="m-seq">—</div></div>
     <div class="metric"><div class="k">LAG MÉDIO (10 MIN)</div><div class="v" id="m-lag">—</div></div>
-    <div class="metric"><div class="k">FONTE HERMES-WORKER</div><div class="v" id="m-fonte">—</div></div>
+    <div class="metric"><div class="k">FONTE PRINCIPAL</div><div class="v" id="m-fonte">—</div></div>
     <div class="metric"><div class="k">ATUALIZADO</div><div class="v" id="m-upd">—</div></div>
   </div>
 
@@ -259,24 +396,26 @@ function tweenNum(el, to) {
 }
 
 /* ---------- ticker: rolagem continua por JS (nunca reinicia) ---------- */
-const tickerSt = { html: "", offset: 0, last: 0, speed: 55, hover: false }; // px/s
+const AGENT_COLORS = { "coordinator": "#35d07f", "owner": "#ffd21f", "worker-agent": "#4dd0e1", "news-agent": "#26a69a", "office-agent": "#64ffda", "council-agent": "#b2ff59", "client-agent-a": "#ff4081", "client-agent-b": "#ffa726", "scheduler": "#ff9800", "watchdog": "#7986cb", "gemini": "#669df6", "claude": "#d97757", "chatgpt": "#10a37f", "external-cli": "#ff6e40" }; // exemplo — ajuste aos agent_id da SUA frota
+const AGENT_PALETTE = ["#f44336", "#9c27b0", "#3f51b5", "#03a9f4", "#009688", "#8bc34a", "#ffeb3b", "#ff5722", "#e91e63", "#00bcd4", "#4caf50", "#ffc107", "#673ab7", "#2196f3", "#cddc39", "#ff9800"];
+function agentColor(a) { const s = String(a || ""); if (AGENT_COLORS[s]) return AGENT_COLORS[s]; let h = 0; for (let j = 0; j < s.length; j++) h = (h * 33 + s.charCodeAt(j)) >>> 0; return AGENT_PALETTE[h % AGENT_PALETTE.length]; }
+const MAIN_SOURCE = "main-agent"; // a fonte principal da SUA frota
+const tickerSt = { html: "", offset: 0, last: 0, speed: 120, hover: false }; // px/s (era 55; ~3x a pedido do dono da frota, 15/12/2026)
 function setTicker(events) {
-  const html = (events || []).map(e =>
-    `<span data-ev="${e.id}" title="clique p/ abrir o evento"><span class="eid">#${e.id}</span> <b>${esc(e.agente)}</b> <span class="tp">${esc(e.tipo)}</span> ${esc(e.task)} <span class="muted">${esc(e.hora)}</span></span>`).join("");
+  const list = (events || []).slice(0, 48);
+  const html = list.map((e, i) => {
+    const a = String(e.agente || '');
+    const cor = agentColor(a);
+    const op = (1 - (i / Math.max(1, list.length)) * 0.68).toFixed(2);
+    return `<i class="blk" data-ev="${e.id}" title="#${e.id} ${esc(e.agente)} - ${esc(e.tipo)} - ${esc(e.task)} - ${esc(e.hora)} (clique p/ abrir)" style="background:${cor};opacity:${op}"></i>`;
+  }).join("");
+  const legendHtml = '<span class="lg-title">LEGENDA - COR DE CADA AGENTE</span>' + Object.entries(AGENT_COLORS).map(([a, c]) => `<span><i class="sw" style="background:${c}"></i>${esc(a)}</span>`).join("");
+  document.getElementById("legend").innerHTML = legendHtml;
   if (html === tickerSt.html) return;
   tickerSt.html = html;
-  document.getElementById("ticker").innerHTML = html + html; // duplicado p/ loop continuo
+  document.getElementById("ticker").innerHTML = html;
 }
-function stepTicker(t) {
-  const el = document.getElementById("ticker");
-  const cycle = el.scrollWidth / 2;
-  if (cycle > 0) {
-    if (tickerSt.last && !tickerSt.hover) tickerSt.offset += tickerSt.speed * Math.min(0.1, (t - tickerSt.last) / 1000);
-    if (tickerSt.offset >= cycle) tickerSt.offset %= cycle;
-    el.style.transform = `translateX(${-tickerSt.offset}px)`;
-  }
-  tickerSt.last = t;
-}
+function stepTicker(t) { /* faixa de blocos: sem rolagem */ }
 
 /* ---------- escada de estados: linhas persistentes, barra e numero transitam ---------- */
 const ladderRows = new Map();
@@ -349,13 +488,53 @@ function renderVencidas(v) {
 
 /* ---------- agent log: so entram as linhas novas (com destaque) ---------- */
 let lastLogId = 0;
+const ESTADO_LABEL = {
+  AGUARDANDO_O_DONO: "Aguardando o dono", EM_ANDAMENTO: "Em andamento",
+  FEITO: "Feito", PENDENTE: "Pendente", CANCELADO: "Cancelado",
+  AGUARDANDO_ATIVACAO: "Aguardando ativação", RETRY_INFRA: "Retry infra",
+  DLQ: "DLQ", DLQ_INFRA: "DLQ infra", DLQ_NEGOCIO: "DLQ negócio"
+};
+function estadoLabel(est) {
+  if (!est) return "—";
+  if (ESTADO_LABEL[est]) return ESTADO_LABEL[est];
+  const s = String(est).replaceAll("_", " ").toLowerCase();
+  return s ? s.charAt(0).toUpperCase() + s.slice(1) : "—";
+}
+function fmtDur(seg) {
+  if (typeof seg !== "number" || !isFinite(seg) || seg < 0) return "—";
+  seg = Math.round(seg);
+  if (seg >= 86400) return Math.floor(seg / 86400) + "d " + Math.floor((seg % 86400) / 3600) + "h";
+  if (seg >= 3600) return Math.floor(seg / 3600) + "h " + Math.floor((seg % 3600) / 60) + "min";
+  if (seg >= 60) return Math.floor(seg / 60) + "min";
+  return seg + "s";
+}
+function statusCol(e) {
+  const est = e.status || "";
+  const cls = est === "AGUARDANDO_O_DONO" ? "hot" : est === "FEITO" ? "ok" : est === "EM_ANDAMENTO" ? "run" : "";
+  return `<span class="st ${cls}" title="${esc(est || e.tipo || "")}">${esc(estadoLabel(est || e.tipo))}</span>`;
+}
+function resultadoCol(e) {
+  const r = e.resultado || "";
+  const cls = r === "Sucesso" ? "ok" : r === "Falha" ? "bad" :
+              (r === "Negado" || r === "Aguardando") ? "hot" :
+              r === "Em andamento" ? "run" : "";
+  return `<span class="rs ${cls}">${esc(r || "—")}</span>`;
+}
 function logRow(e, isNew) {
   const div = document.createElement("div");
   div.className = "erow clk" + (isNew ? " new" : "");
   div.dataset.ev = e.id;
   div.title = "clique p/ abrir o evento";
-  div.innerHTML = `<span class="eid">#${e.id}</span><span class="h">${esc(e.hora)}</span><span class="a">${esc(e.agente)}</span>` +
-    `<span class="t">${esc(e.tipo)}</span><span class="k" title="${esc(e.task || e.documento || e.correlation || "")}">${esc(docLabel(e))}</span>`;
+  const od = (e.origem && e.destino) ? e.origem + " → " + e.destino : "";
+  const _cor = agentColor(e.agente);
+  div.innerHTML = `<span class="eid" style="color:${_cor}">#${e.id}</span><span class="h">${esc(e.hora)}</span><span class="a">${esc(e.agente)}</span>` +
+    `<span class="t">${esc(e.tipo)}</span><span class="k" title="${esc(e.task || e.documento || e.correlation || "")}">${esc(docLabel(e))}</span>` +
+    `<span class="ct" title="${esc(e.conteudo || "")}">${esc(e.conteudo || "—")}</span>` +
+    `<span class="h" title="${esc(e.motivo || "")}">${esc(e.motivo || "—")}</span>` +
+    statusCol(e) + resultadoCol(e) +
+    `<span class="od" title="${esc(od)}">${esc(od || "—")}</span>` +
+    `<span class="cr" title="${esc(e.correlation || "")}">${esc(e.correlation || "—")}</span>` +
+    `<span class="du">${esc(fmtDur(e.duracao_s))}</span>`;
   return div;
 }
 function renderLog(events) {
@@ -428,7 +607,7 @@ function renderFontes(lista) {
   box.innerHTML = lista.map(a => {
     const up = a.estado === "ativa" || a.estado === "alive_advancing";
     const motivo = a.motivo ? ` · <span class="motivo">${esc(a.motivo)}</span>` : "";
-    // encarnacao por fonte (desenho hermesagentj): boot curto da
+    // encarnacao por fonte (Pacote B; desenho hermesagentj): boot curto da
     // encarnacao corrente + contador de encarnacoes unknown, quando houver
     const enc = a.encarnacao ? ` · enc ${esc(a.encarnacao)}${a.enc_kind === "unknown" ? " (unknown)" : ""}${a.enc_fault ? " · ⚠ FALTA: regressão de mono_ts" : ""}` : "";
     const unk = a.unknown_incarnations ? ` · enc. unknown: ${a.unknown_incarnations}` : "";
@@ -466,6 +645,50 @@ function renderProgresso(prog) {
     `<span class="chip" data-agent="${esc(p.agente)}" title="clique p/ abrir a ficha do agente"><b>${esc(p.agente)}</b>&nbsp;· ${p.feito_24h} concluída(s) em 24h · ${p.feito_7d} em 7 dias · ${p.eventos_24h} evento(s) em 24h</span>`).join("");
 }
 
+/* ---------- processo ao vivo: terminal dos agentes ----------
+   Linhas chegam prontas do backend (d.processo, ordem cronologica).
+   Rolagem automatica so acompanha quem ja esta no fim: se o dono
+   rolar pra cima, a vista fica onde ele deixou. PAUSAR congela a
+   pintura (as linhas novas seguem chegando e aparecem ao retomar). */
+const procSt = { lines: [], filter: "todos", paused: false };
+function paintProcesso(force) {
+  if (procSt.paused && !force) return;
+  const box = document.getElementById("processo");
+  if (!box) return;
+  const stick = box.scrollTop + box.clientHeight >= box.scrollHeight - 48;
+  const list = (procSt.filter === "todos" ? procSt.lines
+    : procSt.lines.filter(l => l.fonte === procSt.filter)).slice(-80);
+  box.innerHTML = list.length ? list.map(l =>
+    `<div class="prow"><span class="ph">${esc(l.hora)}</span> ` +
+    `<span class="pa" style="color:${agentColor(l.agente)}">${esc(l.agente)}</span> ` +
+    `<span class="ftag f-${esc(l.fonte)}">${esc(String(l.fonte).toUpperCase())}</span> ` +
+    `${l.rep > 1 ? `<span class="prep">×${l.rep}</span> ` : ""}<span class="pt">${esc(l.texto)}</span></div>`).join("")
+    : '<span class="muted">sem linhas nesta fonte</span>';
+  if (stick) box.scrollTop = box.scrollHeight;
+  const msg = document.getElementById("proc-msg");
+  if (msg) msg.textContent = list.length + " linha(s)" + (procSt.paused ? " - PAUSADO" : "");
+}
+function renderProcesso(lines) {
+  if (Array.isArray(lines)) procSt.lines = lines;
+  paintProcesso(false);
+}
+try {
+  document.querySelectorAll(".pf-chip").forEach(ch =>
+    ch.addEventListener("click", () => {
+      procSt.filter = ch.dataset.pf;
+      document.querySelectorAll(".pf-chip").forEach(c =>
+        c.classList.toggle("on", c === ch));
+      paintProcesso(true);
+    }));
+  const pbtn = document.getElementById("proc-pause");
+  if (pbtn) pbtn.addEventListener("click", () => {
+    procSt.paused = !procSt.paused;
+    pbtn.textContent = procSt.paused ? "RETOMAR" : "PAUSAR";
+    pbtn.classList.toggle("on", procSt.paused);
+    paintProcesso(true);
+  });
+} catch (e) { /* controles do processo nunca derrubam o painel */ }
+
 /* ---------- aplica um estado completo (SSE ou polling) ---------- */
 function applyState(d) {
   if (!d || d.erro) return;
@@ -474,6 +697,7 @@ function applyState(d) {
   renderAwaiting(d.aguardando);
   renderVencidas(d.vencidas);
   renderLog(d.log || []);
+  renderProcesso(d.processo);
   renderMetrics(d);
   renderFontes(d.atividade);
   renderProgresso(d.progresso);
@@ -558,7 +782,6 @@ requestAnimationFrame(frame);
    ultima confirmacao selada do mesmo fingerprint). STALE quando
    max(idades) > deadline: havendo forwarders/proxies no caminho, vale a
    pior das idades — qualquer uma vencida declara o painel desatualizado. */
-const MAIN_SOURCE = "main-agent"; // a fonte principal da SUA frota
 const HB_DEADLINE_S = 15;
 const fresh = { hbAt: 0, hbSeq: 0, stateAt: 0, stateFp: null, seen: false };
 
@@ -603,7 +826,7 @@ function agesTick() {
   const stale = fresh.seen && Math.max(ageHb, ageSt) > HB_DEADLINE_S;
   banner.classList.toggle("on", !!stale);
   if (stale) {
-    // O banner diz QUAL idade estourou, com o valor — nao basta
+    // Pacote B: o banner diz QUAL idade estourou, com o valor — nao basta
     // gritar "desatualizado" sem apontar o relogio que parou.
     const partes = [];
     if (ageHb > HB_DEADLINE_S) partes.push(`sinal (heartbeat) há ${isFinite(ageHb) ? Math.floor(ageHb) : "∞"}s`);
@@ -986,9 +1209,496 @@ document.getElementById("net").addEventListener("mousemove", (ev) => {
   ev.target.style.cursor = netHit(ev) ? "pointer" : "default";
 });
 
+/* ---------- blocos redimensionaveis: divisorias arrastaveis ----------
+   Largura da grade do meio (Rede de Agentes x coluna lateral) e alturas
+   do Agent Log, do canvas da rede e das Unidades Vencidas. Tamanhos em
+   localStorage; duplo clique na divisoria reseta aquela dimensao. */
+const LAYOUT_KEY = "sala-layout-v1";
+let LAYOUT = {};
+try { LAYOUT = JSON.parse(localStorage.getItem(LAYOUT_KEY) || "{}"); } catch (e) { LAYOUT = {}; }
+function saveLayout() { try { localStorage.setItem(LAYOUT_KEY, JSON.stringify(LAYOUT)); } catch (e) {} }
+
+function dragHandle(el, axis, begin, onReset) {
+  el.title = "arraste p/ redimensionar · duplo clique reseta";
+  el.addEventListener("mousedown", (ev) => {
+    ev.preventDefault();
+    const move = begin();
+    if (!move) return;
+    el.classList.add("drag");
+    document.body.classList.add("resizing", axis === "x" ? "col" : "row");
+    const start = axis === "x" ? ev.clientX : ev.clientY;
+    const mv = (e2) => move((axis === "x" ? e2.clientX : e2.clientY) - start);
+    const up = () => {
+      window.removeEventListener("mousemove", mv);
+      window.removeEventListener("mouseup", up);
+      el.classList.remove("drag");
+      document.body.classList.remove("resizing", "col", "row");
+      saveLayout();
+    };
+    window.addEventListener("mousemove", mv);
+    window.addEventListener("mouseup", up);
+  });
+  el.addEventListener("dblclick", () => { onReset(); saveLayout(); });
+}
+
+function initSplitters() {
+  /* largura: Rede de Agentes x coluna lateral (escada + aguardando) */
+  const net = document.getElementById("net");
+  const midGrid = net ? net.closest(".grid") : null;
+  if (midGrid && midGrid.children.length === 2) {
+    const split = document.createElement("div");
+    split.className = "split-v";
+    midGrid.insertBefore(split, midGrid.children[1]);
+    const applyCols = () => {
+      if (window.innerWidth <= 760) { midGrid.style.gridTemplateColumns = ""; return; }
+      if (LAYOUT.netLeft) midGrid.style.gridTemplateColumns = LAYOUT.netLeft + "px 8px 1fr";
+      else midGrid.style.gridTemplateColumns = "1fr 8px 300px";
+    };
+    applyCols();
+    window.addEventListener("resize", applyCols);
+    dragHandle(split, "x", () => {
+      if (window.innerWidth <= 760) return null;
+      const l0 = midGrid.children[0].getBoundingClientRect().width;
+      const total = midGrid.getBoundingClientRect().width - 8;
+      return (dx) => {
+        const l = Math.round(Math.min(total - 200, Math.max(260, l0 + dx)));
+        LAYOUT.netLeft = l;
+        midGrid.style.gridTemplateColumns = l + "px 8px 1fr";
+      };
+    }, () => { delete LAYOUT.netLeft; applyCols(); });
+  }
+  /* alturas: log de eventos, canvas da rede, unidades vencidas */
+  function heightResizer(anchor, set, key) {
+    if (!anchor || !anchor.parentElement) return;
+    const h = document.createElement("div");
+    h.className = "split-h";
+    anchor.parentElement.appendChild(h);
+    if (LAYOUT[key]) set(LAYOUT[key]);
+    dragHandle(h, "y", () => {
+      const cur = anchor.getBoundingClientRect().height;
+      return (dy) => {
+        const v = Math.round(Math.min(900, Math.max(80, cur + dy)));
+        LAYOUT[key] = v;
+        set(v);
+      };
+    }, () => { delete LAYOUT[key]; set(null); });
+  }
+  const logEl = document.getElementById("log");
+  heightResizer(logEl, (v) => { if (logEl) logEl.style.height = v ? v + "px" : ""; }, "logH");
+  heightResizer(net, (v) => { if (net) net.style.height = v ? v + "px" : ""; }, "netH");
+  const vencEl = document.getElementById("vencidas");
+  heightResizer(vencEl, (v) => { if (vencEl) vencEl.style.maxHeight = v ? v + "px" : ""; }, "vencH");
+}
+try { initSplitters(); } catch (e) { /* divisoria e conforto: nunca derruba o painel */ }
+
 /* primeira pintura imediata + abre o stream */
 pollNow();
 startSSE();
+</script>
+
+<script>
+/* Colunas do Agent Log redimensionaveis (padrao planilha)  */
+(function(){
+  var KEY = 'sala-cols-v1';
+  var saved = {};
+  try { saved = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch(e) { saved = {}; }
+  Object.keys(saved).forEach(function(k){ document.documentElement.style.setProperty('--col' + k, saved[k]); });
+  function persist(){ try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch(e){} }
+  var head = document.querySelector('.loghead');
+  if (!head) return;
+  Array.prototype.forEach.call(head.children, function(span, i){
+    var n = i + 1;
+    var grip = document.createElement('i');
+    grip.className = 'colgrip';
+    grip.title = 'Arraste para ajustar a coluna; duplo clique reseta';
+    span.appendChild(grip);
+    grip.addEventListener('dblclick', function(ev){
+      ev.stopPropagation();
+      document.documentElement.style.removeProperty('--col' + n);
+      delete saved[n]; persist();
+    });
+    grip.addEventListener('mousedown', function(ev){
+      ev.preventDefault(); ev.stopPropagation();
+      var startX = ev.clientX;
+      var startW = span.offsetWidth;
+      function move(e){
+        var w = Math.max(40, Math.round(startW + (e.clientX - startX)));
+        document.documentElement.style.setProperty('--col' + n, w + 'px');
+        saved[n] = w + 'px';
+      }
+      function up(){ document.removeEventListener('mousemove', move); document.removeEventListener('mouseup', up); persist(); }
+      document.addEventListener('mousemove', move);
+      document.addEventListener('mouseup', up);
+    });
+  });
+})();
+</script>
+<script>
+/* ---------- JANELAS LIVRES estilo OBS + AREAS DE TRABALHO ----------
+   Cada secao principal da Sala vira uma janela arrastavel e
+   redimensionavel num palco; cada area de trabalho guarda o seu
+   layout (janelas abertas, posicao, tamanho, ordem) em localStorage.
+   Arrastar e so pela barra de titulo da janela: o conteudo (cliques
+   data-ev, filtros do Processo, PAUSAR, divisorias internas, SSE)
+   nao e tocado, e nenhuma atualizacao ao vivo chama applyArea() —
+   posicao e tamanho nunca sao resetados pelo stream.
+   Conceito do dono da frota (interface tipo OBS), 15/12/2026. */
+(function () {
+  "use strict";
+  var WS_KEY = "sala-workspaces-v1";
+  var stage = document.getElementById("stage");
+  var tabsEl = document.getElementById("ws-tabs");
+  var menuEl = document.getElementById("blocks-menu");
+  if (!stage || !tabsEl || !menuEl) return;
+
+  function byId(id) { return document.getElementById(id); }
+  function panelOf(id) { var el = byId(id); return el ? el.closest(".panel") : null; }
+
+  var DEFS = [
+    { id: "atividade",   titulo: "ATIVIDADE — FAIXA DE BLOCOS", el: function () { return document.querySelector(".ticker-wrap"); } },
+    { id: "agentlog",    titulo: "AGENT LOG",                   el: function () { return panelOf("log"); } },
+    { id: "processo",    titulo: "PROCESSO AO VIVO",            el: function () { return panelOf("processo"); } },
+    { id: "rede",        titulo: "REDE DE AGENTES",             el: function () { return panelOf("net"); } },
+    { id: "escada",      titulo: "ESCADA DE ESTADOS",           el: function () { return panelOf("ladder"); } },
+    { id: "aguardando",  titulo: "AGUARDANDO O DONO",          el: function () { return panelOf("awaiting"); } },
+    { id: "vencidas",    titulo: "UNIDADES VENCIDAS",           el: function () { return panelOf("vencidas"); } },
+    { id: "indicadores", titulo: "INDICADORES",                 el: function () { return document.querySelector(".strip"); } },
+    { id: "fontes",      titulo: "FONTES AO VIVO",              el: function () { return panelOf("fontes"); } },
+    { id: "conteineres", titulo: "CONTÊINERES",                 el: function () { return panelOf("chips"); } },
+    { id: "progresso",   titulo: "PROGRESSO",                   el: function () { return panelOf("progresso"); } }
+  ];
+
+  var wins = {};
+
+  function makeWin(def, content) {
+    var win = document.createElement("div");
+    win.className = "win";
+    win.dataset.win = def.id;
+    var bar = document.createElement("div");
+    bar.className = "win-bar";
+    var grip = document.createElement("span");
+    grip.className = "win-grip";
+    grip.textContent = "⠿";
+    var ttl = document.createElement("span");
+    ttl.className = "win-title";
+    ttl.textContent = def.titulo;
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "win-min";
+    btn.textContent = "—";
+    btn.title = "minimizar / restaurar";
+    bar.appendChild(grip);
+    bar.appendChild(ttl);
+    bar.appendChild(btn);
+    var body = document.createElement("div");
+    body.className = "win-body";
+    body.appendChild(content);
+    win.appendChild(bar);
+    win.appendChild(body);
+    ["n", "s", "e", "w", "ne", "nw", "se", "sw"].forEach(function (d) {
+      var h = document.createElement("i");
+      h.className = "win-rz rz-" + d;
+      h.dataset.dir = d;
+      win.appendChild(h);
+    });
+    stage.appendChild(win);
+    wins[def.id] = win;
+    return win;
+  }
+
+  function baseLayout(W) {
+    var side = 300;
+    var main = Math.max(320, W - side - 8);
+    return {
+      atividade:   { x: 0, y: 0,         w: W,    h: 96 },
+      agentlog:    { x: 0, y: 104,       w: W,    h: 340 },
+      processo:    { x: 0, y: 452,       w: W,    h: 340 },
+      rede:        { x: 0, y: 800,       w: main, h: 456 },
+      escada:      { x: main + 8, y: 800,  w: side, h: 224 },
+      aguardando:  { x: main + 8, y: 1032, w: side, h: 224 },
+      vencidas:    { x: 0, y: 1264,      w: W,    h: 214 },
+      indicadores: { x: 0, y: 1486,      w: W,    h: 78 },
+      fontes:      { x: 0, y: 1572,      w: W,    h: 124 },
+      conteineres: { x: 0, y: 1704,      w: W,    h: 124 },
+      progresso:   { x: 0, y: 1836,      w: W,    h: 154 }
+    };
+  }
+
+  function withFlags(layout, closed) {
+    var z = 1;
+    DEFS.forEach(function (d) {
+      var L = layout[d.id];
+      if (!L) return;
+      L.z = z++;
+      L.open = closed.indexOf(d.id) < 0;
+      L.min = false;
+    });
+    return layout;
+  }
+
+  function preset(idx, W) {
+    var b = baseLayout(W);
+    if (idx === 1) {
+      /* Area 2 — operacao ao vivo: processo grande no topo */
+      b.processo.y = 104; b.processo.h = 430;
+      b.agentlog.y = 542;
+      b.rede.y = 890; b.escada.y = 890; b.aguardando.y = 1122;
+      b.vencidas.y = 1354; b.indicadores.y = 1576;
+      b.fontes.y = 1662; b.conteineres.y = 1794; b.progresso.y = 1926;
+      return withFlags(b, ["vencidas", "fontes", "conteineres", "progresso"]);
+    }
+    if (idx === 2) {
+      /* Area 3 — cobranca e pendencias */
+      b.vencidas.y = 104; b.vencidas.h = 300;
+      b.aguardando.x = 0; b.aguardando.y = 412;
+      b.aguardando.w = Math.max(320, W - 308); b.aguardando.h = 300;
+      b.escada.y = 412; b.escada.h = 300;
+      b.agentlog.y = 720;
+      b.indicadores.y = 1068;
+      b.processo.y = 1154; b.rede.y = 1502;
+      b.fontes.y = 1966; b.conteineres.y = 2098; b.progresso.y = 2230;
+      return withFlags(b, ["processo", "rede", "fontes", "conteineres", "progresso"]);
+    }
+    return withFlags(b, []);
+  }
+
+  function defaultState(W) {
+    return {
+      current: 0,
+      areas: [
+        { name: "Área 1", zTop: 30, layout: preset(0, W) },
+        { name: "Área 2", zTop: 30, layout: preset(1, W) },
+        { name: "Área 3", zTop: 30, layout: preset(2, W) }
+      ]
+    };
+  }
+
+  var W0 = stage.clientWidth || 1200;
+  var state = null;
+  try { state = JSON.parse(localStorage.getItem(WS_KEY) || "null"); } catch (e) { state = null; }
+  if (!state || !state.areas || !state.areas.length) state = defaultState(W0);
+  if (typeof state.current !== "number" || !state.areas[state.current]) state.current = 0;
+  state.areas.forEach(function (a, i) {
+    if (!a.layout) a.layout = {};
+    var d = preset(i, W0);
+    DEFS.forEach(function (def) {
+      var L = a.layout[def.id];
+      if (!L || typeof L.x !== "number" || typeof L.w !== "number") a.layout[def.id] = d[def.id];
+    });
+    if (!a.zTop) a.zTop = 30;
+    if (!a.name) a.name = "Área " + (i + 1);
+  });
+
+  var saveT = null;
+  function save() {
+    clearTimeout(saveT);
+    saveT = setTimeout(function () {
+      try { localStorage.setItem(WS_KEY, JSON.stringify(state)); } catch (e) {}
+    }, 120);
+  }
+  function area() { return state.areas[state.current]; }
+
+  function stageHeight() {
+    var a = area(), max = 900;
+    DEFS.forEach(function (d) {
+      var L = a.layout[d.id];
+      if (L && L.open) max = Math.max(max, L.y + (L.min ? 34 : L.h));
+    });
+    stage.style.height = (max + 24) + "px";
+  }
+
+  function renderTabs() {
+    tabsEl.innerHTML = "";
+    state.areas.forEach(function (a, i) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "ws-tab" + (i === state.current ? " on" : "");
+      b.textContent = a.name;
+      b.title = "clique p/ abrir · duplo clique renomeia";
+      b.addEventListener("click", function () {
+        if (state.current === i) return;
+        state.current = i;
+        save();
+        applyArea();
+      });
+      b.addEventListener("dblclick", function () {
+        var n = prompt("Nome da área:", a.name);
+        if (n && n.trim()) {
+          a.name = n.trim().slice(0, 24);
+          save();
+          renderTabs();
+        }
+      });
+      tabsEl.appendChild(b);
+    });
+  }
+
+  function renderMenu() {
+    var a = area();
+    menuEl.innerHTML = "";
+    DEFS.forEach(function (d) {
+      var L = a.layout[d.id];
+      var lab = document.createElement("label");
+      var cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.checked = !!(L && L.open);
+      cb.addEventListener("change", function () {
+        L.open = cb.checked;
+        if (L.open) bringToFront(d.id);
+        save();
+        applyArea();
+      });
+      lab.appendChild(cb);
+      lab.appendChild(document.createTextNode(" " + d.titulo));
+      menuEl.appendChild(lab);
+    });
+  }
+
+  function applyArea() {
+    var a = area();
+    DEFS.forEach(function (d) {
+      var win = wins[d.id], L = a.layout[d.id];
+      if (!win || !L) return;
+      win.style.left = L.x + "px";
+      win.style.top = L.y + "px";
+      win.style.width = L.w + "px";
+      win.style.height = L.min ? "auto" : L.h + "px";
+      win.style.zIndex = L.z || 1;
+      win.style.display = L.open ? "flex" : "none";
+      win.classList.toggle("min", !!L.min);
+    });
+    renderTabs();
+    renderMenu();
+    stageHeight();
+  }
+
+  function bringToFront(id) {
+    var a = area(), L = a.layout[id];
+    if (!L) return;
+    L.z = ++a.zTop;
+    if (wins[id]) wins[id].style.zIndex = L.z;
+  }
+
+  function bindWin(def, win) {
+    var bar = win.querySelector(".win-bar");
+    var btn = win.querySelector(".win-min");
+    win.addEventListener("mousedown", function () {
+      bringToFront(def.id);
+      save();
+    }, true);
+    function toggleMin() {
+      var L = area().layout[def.id];
+      L.min = !L.min;
+      save();
+      applyArea();
+    }
+    btn.addEventListener("click", toggleMin);
+    bar.addEventListener("dblclick", function (ev) {
+      if (ev.target.closest(".win-min")) return;
+      toggleMin();
+    });
+    bar.addEventListener("mousedown", function (ev) {
+      if (ev.target.closest(".win-min")) return;
+      ev.preventDefault();
+      var L = area().layout[def.id];
+      var sx = ev.clientX, sy = ev.clientY, ox = L.x, oy = L.y;
+      function mv(e) {
+        L.x = Math.round(Math.min(stage.clientWidth - 90, Math.max(90 - L.w, ox + e.clientX - sx)));
+        L.y = Math.round(Math.max(0, oy + e.clientY - sy));
+        win.style.left = L.x + "px";
+        win.style.top = L.y + "px";
+      }
+      function up() {
+        window.removeEventListener("mousemove", mv);
+        window.removeEventListener("mouseup", up);
+        save();
+        stageHeight();
+        window.dispatchEvent(new Event("resize"));
+      }
+      window.addEventListener("mousemove", mv);
+      window.addEventListener("mouseup", up);
+    });
+    win.querySelectorAll(".win-rz").forEach(function (h) {
+      h.addEventListener("mousedown", function (ev) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        var L = area().layout[def.id];
+        if (L.min) return;
+        var dir = h.dataset.dir;
+        var sx = ev.clientX, sy = ev.clientY;
+        var o = { x: L.x, y: L.y, w: L.w, h: L.h };
+        function mv(e) {
+          var dx = e.clientX - sx, dy = e.clientY - sy;
+          if (dir.indexOf("e") >= 0) L.w = Math.max(240, o.w + dx);
+          if (dir.indexOf("s") >= 0) L.h = Math.max(84, o.h + dy);
+          if (dir.indexOf("w") >= 0) {
+            var nw = Math.max(240, o.w - dx);
+            L.x = o.x + (o.w - nw);
+            L.w = nw;
+          }
+          if (dir.indexOf("n") >= 0) {
+            var nh = Math.max(84, o.h - dy);
+            L.y = Math.max(0, o.y + (o.h - nh));
+            L.h = nh;
+          }
+          L.x = Math.round(L.x); L.y = Math.round(L.y);
+          L.w = Math.round(L.w); L.h = Math.round(L.h);
+          win.style.left = L.x + "px";
+          win.style.top = L.y + "px";
+          win.style.width = L.w + "px";
+          win.style.height = L.h + "px";
+        }
+        function up() {
+          window.removeEventListener("mousemove", mv);
+          window.removeEventListener("mouseup", up);
+          save();
+          stageHeight();
+          window.dispatchEvent(new Event("resize"));
+        }
+        window.addEventListener("mousemove", mv);
+        window.addEventListener("mouseup", up);
+      });
+    });
+  }
+
+  /* monta as janelas movendo as secoes reais da pagina (mover o no
+     preserva todos os listeners ja ligados: cliques, filtros, SSE) */
+  DEFS.forEach(function (d) {
+    try {
+      var el = d.el();
+      if (el) makeWin(d, el);
+    } catch (e) { /* uma secao faltando nao derruba as outras */ }
+  });
+  document.querySelectorAll(".grid").forEach(function (g) {
+    if (!g.querySelector(".panel")) g.remove();
+  });
+  DEFS.forEach(function (d) {
+    if (wins[d.id]) bindWin(d, wins[d.id]);
+  });
+  applyArea();
+
+  byId("ws-add").addEventListener("click", function () {
+    var W = stage.clientWidth || 1200;
+    state.areas.push({ name: "Área " + (state.areas.length + 1), zTop: 30, layout: preset(0, W) });
+    state.current = state.areas.length - 1;
+    save();
+    applyArea();
+  });
+  byId("ws-reset").addEventListener("click", function () {
+    if (!confirm("Restaurar o layout padrão desta área?")) return;
+    var W = stage.clientWidth || 1200;
+    area().layout = preset(state.current, W);
+    save();
+    applyArea();
+  });
+  var blocksBtn = byId("ws-blocks");
+  blocksBtn.addEventListener("click", function () {
+    menuEl.classList.toggle("on");
+  });
+  document.addEventListener("mousedown", function (ev) {
+    if (!menuEl.contains(ev.target) && ev.target !== blocksBtn) menuEl.classList.remove("on");
+  });
+})();
 </script>
 </body>
 </html>

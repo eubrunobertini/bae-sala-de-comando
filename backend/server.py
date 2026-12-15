@@ -33,6 +33,16 @@ aparece COM o motivo ("nenhum envelope recebido"); (3) taxa de progresso
 do calculo; (4) encarnacao por fonte: cada fonte mostra o boot_id curto da
 encarnacao corrente e o contador de encarnacoes unknown (slot chaveado por
 (fonte, boot_id, primeiro mono_ts) — nunca por contador).
+(5) Processo ao Vivo: linhas de terminal do que os agentes estao
+executando, de quatro fontes — log real dos conteineres PROPRIOS da
+frota (LOG_CONTAINERS; conteiner de cliente NUNCA tem log lido),
+acoes registradas no ledger, entregas de IAs externas (sem feed ao
+vivo) e eventos de sistema; repeticoes identicas do log bruto sao
+fundidas com contador (uma parede de erros repetidos nao inunda a
+tela); agente de cliente aparece SO com metadados — o conteudo do
+payload nunca vai para a tela; (6) incidentes de unidade vencida
+vivem em tabela propria (panel_unit_incidents), escritos pelo mesmo
+canal do heartbeat.
 """
 import hashlib
 import hmac
@@ -128,8 +138,7 @@ def psql_json(sql, variables=None):
 def psql_write(sql):
     """UNICA escrita do backend: o heartbeat da propria Sala (fonte
     'command-room' no activity_stream) — quem vigia o vigia tambem emite.
-    Todo o restante do painel segue somente-leitura (PG_USER).
-    O heartbeat e OPCIONAL (PANEL_HEARTBEAT=1) e usa PG_ADMIN_USER."""
+    Todo o restante do painel segue somente-leitura (PG_USER)."""
     cmd = [
         "docker", "exec", "-i", PG_CONTAINER, "psql", "-U", PG_ADMIN_USER,
         "-d", PG_DB, "-q", "-t", "-A", "-v", "ON_ERROR_STOP=1",
@@ -147,11 +156,11 @@ _hb_lock = threading.Lock()
 def heartbeat_sala():
     """Heartbeat proprio da Sala a cada 15s (deadline de 45s da view):
     se a Sala morre, a fonte 'command-room' vira unknown como qualquer
-    outra. Desenho do envelope: hermesagentj (Moltbook)."""
+    outra. Desenho do envelope: hermesagentj (Moltbook); ."""
     try:
         rows = psql(
             "SELECT coalesce(max(seq),0) FROM public.activity_stream "
-            f"WHERE source_id = '{HB_FONTE}'"
+            "WHERE source_id = 'command-room'"
         )
         with _hb_lock:
             _hb_seq["n"] = int(float(rows[0][0]))
@@ -184,6 +193,160 @@ ESTADOS_OK = {
     "AGUARDANDO_ATIVACAO", "RETRY_INFRA", "DLQ", "DLQ_INFRA",
     "DLQ_NEGOCIO", "CANCELADO",
 }
+
+# Agentes de cliente: no Agent Log so entram METADADOS — o conteudo do
+# payload (pedido/conteudo e motivo) nunca vai para a tela (regra de
+# escopo do dono da frota).
+AGENTES_CLIENTE = {"client-agent-a", "client-agent-b"}
+
+
+# ---------------------------------------------------------------------------
+# Processo ao Vivo: linhas de terminal do que os agentes estao executando.
+# Fontes: (1) log real dos conteineres PROPRIOS da frota (docker logs) —
+# conteiner de cliente NUNCA tem log lido; (2) acoes de agentes registradas
+# no ledger pelo coletor; (3) eventos do ledger de IAs externas — so
+# entregas registradas, sem feed ao vivo; (4) eventos de execucao dos
+# agentes de sistema. Cliente no ledger: so metadados.
+# Edite o mapa abaixo para a SUA frota: conteiner -> agent_id exibido.
+# ---------------------------------------------------------------------------
+LOG_CONTAINERS = {
+    "worker-container": "worker-agent",
+    "news-container": "news-agent",
+    "office-container": "office-agent",
+}
+AGENTES_EXTERNOS = {"gemini", "chatgpt", "claude", "external-cli",
+                    "externo-browser", "ai-studio-browser"}
+_LOG_LINE_RE = re.compile(
+    r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2},\d+ "
+    r"(INFO|WARNING|ERROR|CRITICAL) ([\w\.]+): (.*)$")
+_log_cache = {"ts": 0.0, "lines": []}
+
+
+def _parse_docker_ts(raw):
+    """Timestamp RFC3339 do docker logs --timestamps -> epoch (UTC)."""
+    try:
+        base = raw.split(".", 1)[0].replace("Z", "")
+        dt = datetime.strptime(base, "%Y-%m-%dT%H:%M:%S")
+        return dt.replace(tzinfo=ZoneInfo("UTC")).timestamp()
+    except Exception:
+        return 0.0
+
+
+def container_log_lines():
+    """Ultimas linhas semanticas (LEVEL modulo: msg) dos logs Hermes.
+
+    Cache de 6s: o estado e recomputado a cada mudanca de fingerprint e
+    docker logs nao precisa rodar em todas. Tracebacks e continuacoes
+    sao descartados (so linhas de log de aplicacao entram).
+    """
+    now = time.time()
+    if now - _log_cache["ts"] < 6 and _log_cache["lines"]:
+        return _log_cache["lines"]
+    out = []
+    for cont, agente in LOG_CONTAINERS.items():
+        try:
+            r = subprocess.run(
+                ["docker", "logs", "--timestamps", "--tail", "220", cont],
+                capture_output=True, text=True, timeout=6)
+            raw = (r.stdout or "") + (r.stderr or "")
+        except Exception:
+            continue
+        prev = None
+        for line in raw.splitlines():
+            if " " not in line:
+                continue
+            ts_raw, rest = line.split(" ", 1)
+            m = _LOG_LINE_RE.match(rest)
+            if not m:
+                continue
+            level, module, msg = m.groups()
+            texto = f"{level} {module}: {msg.strip()}"
+            if texto == prev:
+                continue
+            prev = texto
+            epoch = _parse_docker_ts(ts_raw)
+            if not epoch:
+                continue
+            out.append({"ts": epoch, "agente": agente, "fonte": "container",
+                        "texto": mask(texto, 200)})
+    out.sort(key=lambda x: x["ts"])
+    out = out[-70:]
+    _log_cache["ts"] = now
+    _log_cache["lines"] = out
+    return out
+
+
+
+# --- Processo ao Vivo: agrupamento de repeticoes (task
+# SALA-AJUSTES-VISUAIS-20261215) -------------------------------------------
+# A parede de 429 dos Hermes repetia a mesma linha dezenas de vezes com
+# variacoes cosmeticas (tentativa, thread, tempo de espera). Linhas
+# consecutivas do mesmo agente/fonte com o mesmo texto NORMALIZADO viram
+# uma so - a mais recente - com o contador "rep" (a tela mostra "xN").
+# A normalizacao apaga so o que varia sem mudar o fato: ids hex longos,
+# numeros longos, numero do gateway, "attempt N/M", "N retries" e tempos
+# de espera. Numeros curtos (ex.: BP-013, HTTP 429) NAO sao apagados:
+# linha que difere por numero curto continua distinta e visivel.
+_RE_NORM_HEX = re.compile(r"[0-9a-f]{16,}")
+_RE_NORM_LONGNUM = re.compile(r"\d{6,}")
+_RE_NORM_GATEWAY = re.compile(r"gateway_\d+")
+_RE_NORM_ATTEMPT = re.compile(r"attempt \d+/\d+")
+_RE_NORM_RETRIES = re.compile(r"\b\d+\s+retries\b")
+_RE_NORM_ESPERA = re.compile(r"\b\d+(?:[.,]\d+)?\s*s\b")
+
+
+def _norm_processo(texto):
+    t = _RE_NORM_HEX.sub("#", texto)
+    t = _RE_NORM_LONGNUM.sub("#", t)
+    t = _RE_NORM_GATEWAY.sub("gateway_#", t)
+    t = _RE_NORM_ATTEMPT.sub("attempt #", t)
+    t = _RE_NORM_RETRIES.sub("# retries", t)
+    t = _RE_NORM_ESPERA.sub("#s", t)
+    return re.sub(r"\s+", " ", t).strip().lower()
+
+
+def agrupa_processo(linhas):
+    """Colapsa repeticoes do Processo ao Vivo em duas passadas:
+
+    1) runs consecutivos (agente, fonte, texto normalizado) viram um so —
+       vale p/ todas as fontes (eventos do ledger sao fatos discretos: so
+       a repeticao colada some, cada ocorrencia separada continua visivel);
+    2) so p/ fonte "container" (log bruto de conteiner): a mesma linha
+       normalizada funde por chave na ocorrencia mais recente, somando o
+       rep. Sem isso a parede nao cai: o 429 sai em ciclo de 3 linhas
+       (streaming falhou / API falhou / retrying) e identicas nunca ficam
+       consecutivas. A ordem cronologica se mantem: a linha fundida fica
+       na posicao da ocorrencia mais recente.
+    """
+    out = []  # [chave, linha, rep]
+    for l in linhas:
+        chave = (l["agente"], l["fonte"], _norm_processo(l["texto"]))
+        if out and out[-1][0] == chave:
+            out[-1][1] = l  # fica a mais recente do run (ts/hora dela)
+            out[-1][2] += 1
+        else:
+            out.append([chave, l, 1])
+    # passada 2: funde as repeticoes de log hermes por chave
+    pos = {}  # chave -> indice em out
+    for i, item in enumerate(out):
+        if item[1]["fonte"] != "container":
+            continue
+        if item[0] in pos:
+            j = pos[item[0]]
+            item[2] += out[j][2]
+            out[j] = None  # a ocorrencia antiga some; fica a mais recente
+        pos[item[0]] = i
+    res = []
+    for item in out:
+        if item is None:
+            continue
+        _chave, l, rep = item
+        if rep > 1:
+            l = dict(l)
+            l["rep"] = rep
+        res.append(l)
+    return res
+
 
 _FMT_TS = "to_char(%s AT TIME ZONE '" + TZ + "','DD/MM/YYYY HH24:MI:SS')"
 _FMT_TS_CURTO = "to_char(%s AT TIME ZONE '" + TZ + "','DD/MM HH24:MI:SS')"
@@ -323,23 +486,56 @@ def mask(text, limit=64):
     return text[:limit]
 
 
+def resultado_evento(tipo, payload_status, task_estado):
+    """Desfecho curto do evento p/ a coluna RESULTADO do Agent Log.
+
+    So afirma o que o dado sustenta, nesta ordem: status do payload
+    (ATIVIDADE_MUSE traz success/failed/running), tipo do evento, estado
+    final da task ligada. Sem base -> "" (a tela mostra "-").
+    """
+    st = (payload_status or "").strip().lower()
+    if st == "success":
+        return "Sucesso"
+    if st == "failed":
+        return "Falha"
+    if st == "running":
+        return "Em andamento"
+    t = (tipo or "").upper()
+    if t in ("FALHA", "ERRO", "FALHA_INFRA", "DLQ"):
+        return "Falha"
+    if t in ("NEGADO", "RECUSADO", "NEGACAO"):
+        return "Negado"
+    if t == "CONCLUSAO":
+        return "Sucesso"
+    if t == "PEDIDO_APROVACAO":
+        return "Aguardando"
+    est = (task_estado or "").upper()
+    if est == "FEITO":
+        return "Sucesso"
+    if est == "CANCELADO":
+        return "Cancelado"
+    if est.startswith("DLQ"):
+        return "Falha"
+    return ""
+
+
 # ---------------------------------------------------------------------------
 # Unidades vencidas sem ack — melhoria do codexmainbizmac (comunidade
 # Moltbook, fio 372a1b55, comentarios de 15/12/2026 08:32 e 09:32 -03,
-# adotada por nos em 15/12/2026).
+# adotada por nos as 10:03).
 #
 # Um dreno saudavel pode esconder uma unidade vencida. Definicoes:
 # - unidade: task em estado de fila (PENDENTE/RETRY_INFRA — os estados que o
-#   despachante trata como elegiveis para despacho);
+#   despertador trata como elegiveis para despacho);
 # - ack (confirmacao de recebimento): o primeiro evento da task emitido pelo
 #   proprio agent_destino. Medido em 15/12/2026: TODAS as tasks EM_ANDAMENTO
 #   tem >= 1 evento do destino, e 209 eventos ASSUMIDA sao emitidos por
 #   terceiros — por isso o criterio e "evento do destino", nao o tipo;
 # - deadline ORIGINAL: tasks.ack_deadline quando a task o traz (gravado na
 #   admissao, nunca reescrito); sem ack_deadline, criado_em + JANELA_ACEITE;
-# - JANELA_ACEITE_MIN = 25: o LEASE_MIN que o despachante concede ao
-#   reivindicar uma task para despacho (o despachante da frota concede
-#   LEASE_MIN=25) — a janela do proprio sistema para o
+# - JANELA_ACEITE_MIN = 25: o LEASE_MIN que o despertador concede ao
+#   reivindicar uma task para despacho (despertador_agentes.py: LEASE_MIN=25;
+#   auto_resume.py: LEASE_MIN=25) — a janela do proprio sistema para o
 #   agente assumir a unidade.
 #
 # Registro de recuperacao: tabela propria aditiva panel_unit_incidents,
@@ -352,7 +548,7 @@ def mask(text, limit=64):
 # task sai da fila sem ack (fechado_em com ack_em nulo — casos distintos).
 # ---------------------------------------------------------------------------
 JANELA_ACEITE_MIN = 25
-JANELA_FONTE = ("LEASE_MIN=25 do despachante da frota; "
+JANELA_FONTE = ("LEASE_MIN=25 do despertador_agentes.py e do auto_resume.py; "
                 "tasks.ack_deadline prevalece quando a task o traz")
 
 _SYNC_INCIDENTES = """
@@ -367,7 +563,7 @@ CREATE TABLE IF NOT EXISTS public.panel_unit_incidents (
   ack_em timestamptz,
   fechado_em timestamptz
 );
-GRANT SELECT ON public.panel_unit_incidents TO panel_ro; -- troque por PG_USER
+GRANT SELECT ON public.panel_unit_incidents TO panel_ro;
 INSERT INTO public.panel_unit_incidents
   (task_id, agent_destino, admitida_em, due_at, deadline_fonte,
    detected_at, last_seen_at)
@@ -481,19 +677,176 @@ def section(fn):
 
 def get_state():
     def q_events():
+        # Colunas de conteudo do Agent Log (pedido do dono da frota, 15/12/2026;
+        # task SALA-PAINEIS-REDIMENSIONAVEIS-20261215): alem de documento,
+        # cada linha traz pedido/conteudo e motivo (do payload), status,
+        # resultado, origem->destino e duracao (da task ligada, via JOIN).
+        # Sem dado, o campo vai vazio — nunca inventado. Agente de cliente
+        # (AGENTES_CLIENTE): conteudo e motivo suprimidos (so metadados).
         rows = psql(
-            "SELECT id, agent_id, tipo_evento, coalesce(task_id,''), "
-            f"to_char(criado_em AT TIME ZONE '{TZ}','HH24:MI:SS'), "
-            "correlation_id, "
-            "regexp_replace(coalesce(payload->>'documento', "
-            "payload->>'arquivo', ''), '[\\t\\r\\n]+', ' ', 'g') "
-            "FROM public.events ORDER BY id DESC LIMIT 30"
+            "SELECT e.id, e.agent_id, e.tipo_evento, coalesce(e.task_id,''), "
+            f"to_char(e.criado_em AT TIME ZONE '{TZ}','HH24:MI:SS'), "
+            "e.correlation_id, "
+            "regexp_replace(coalesce(e.payload->>'documento', "
+            "e.payload->>'arquivo', ''), '[\\t\\r\\n]+', ' ', 'g'), "
+            "coalesce(t.estado, ''), "
+            "regexp_replace(coalesce(e.payload->>'assunto', "
+            "e.payload->>'pedido', e.payload->>'titulo', "
+            "e.payload->>'detalhe', e.payload->>'resumo', "
+            "e.payload->>'descricao', e.payload->>'conteudo', "
+            "e.payload->>'escopo', e.payload->>'objetivo', "
+            "e.payload->>'decisao', e.payload->>'acao', "
+            "e.payload->>'relato', e.payload->>'correcao', "
+            "e.payload->>'visao', e.payload->>'teste', "
+            "e.payload->>'esperado', e.payload->>'meta', "
+            "e.payload->>'observacao', e.payload->>'nota', "
+            "e.payload->>'mensagem', e.payload->>'texto', "
+            "e.payload->>'conclusao', e.payload->>'pergunta', "
+            "e.payload->>'resposta', "
+            "(SELECT kv.v FROM jsonb_each_text(CASE WHEN jsonb_typeof(e.payload)='object' THEN e.payload ELSE '{}'::jsonb END) AS kv(k,v) WHERE length(kv.v) > 12 ORDER BY length(kv.v) DESC LIMIT 1), "
+            "left(e.payload::text, 300)), "
+            "'[\\t\\r\\n]+', ' ', 'g'), "
+            "regexp_replace(coalesce(e.payload->>'motivo', "
+            "e.payload->>'razao', ''), '[\\t\\r\\n]+', ' ', 'g'), "
+            "coalesce(t.agent_origem, ''), coalesce(t.agent_destino, ''), "
+            "coalesce(e.payload->>'status', ''), "
+            "CASE WHEN t.task_id IS NULL THEN NULL ELSE "
+            "round(extract(epoch FROM ("
+            "CASE WHEN t.estado IN ('FEITO','CANCELADO','DLQ','DLQ_INFRA',"
+            "'DLQ_NEGOCIO') THEN t.atualizado_em ELSE now() END "
+            "- t.criado_em))) END "
+            "FROM public.events e "
+            "LEFT JOIN public.tasks t ON t.task_id = e.task_id "
+            "ORDER BY e.id DESC LIMIT 30"
         )
-        return [
-            {"id": int(r[0]), "agente": r[1], "tipo": r[2], "task": r[3],
-             "hora": r[4], "correlation": r[5], "documento": r[6]}
-            for r in rows
-        ]
+        out = []
+        for r in rows:
+            cliente = r[1] in AGENTES_CLIENTE
+            out.append(
+                {"id": int(r[0]), "agente": r[1], "tipo": r[2], "task": r[3],
+                 "hora": r[4], "correlation": r[5], "documento": r[6],
+                 "status": r[7],
+                 "conteudo": "" if cliente else mask(r[8], 110),
+                 "motivo": "" if cliente else mask(r[9], 70),
+                 "origem": r[10], "destino": r[11],
+                 "resultado": resultado_evento(r[2], r[12], r[7]),
+                 "duracao_s": (None if r[13] in (None, "")
+                               else int(float(r[13])))}
+            )
+        return out
+
+    def q_processo():
+        # Mescla das fontes do Processo ao Vivo (bloco no topo do arquivo):
+        # cada linha {ts, hora, agente, fonte, texto}; ordem cronologica
+        # (mais antiga -> mais nova), tetos por fonte e teto geral de 80.
+        linhas = []
+        # (2) Muses: acoes registradas pelo coletor (ATIVIDADE_MUSE)
+        try:
+            rows = psql(
+                "SELECT round(extract(epoch FROM e.criado_em)), e.agent_id, "
+                "regexp_replace(coalesce(e.payload->>'titulo',''), "
+                "'[\\t\\r\\n]+', ' ', 'g'), "
+                "coalesce(e.payload->>'status','') "
+                "FROM public.events e "
+                "WHERE e.tipo_evento = 'ATIVIDADE_MUSE' "
+                "ORDER BY e.id DESC LIMIT 40")
+            muse = []
+            for r in rows:
+                st = {"success": "ok", "failed": "FALHA",
+                      "running": "executando"}.get(r[3], r[3])
+                texto = r[2] + (f" [{st}]" if st else "")
+                muse.append({"ts": int(float(r[0])), "agente": r[1],
+                             "fonte": "muse", "texto": mask(texto, 200)})
+            muse.sort(key=lambda x: x["ts"])
+            linhas.extend(muse[-25:])
+        except Exception:
+            pass
+        # (4) Ledger - sistema: tipos de execucao dos agentes da casa.
+        # Cliente: so metadados (tipo + task), nunca o assunto do payload.
+        try:
+            rows = psql(
+                "SELECT round(extract(epoch FROM e.criado_em)), e.agent_id, "
+                "e.tipo_evento, coalesce(e.task_id,''), "
+                "regexp_replace(coalesce(e.payload->>'assunto', "
+                "e.payload->>'titulo', e.payload->>'resumo', ''), "
+                "'[\\t\\r\\n]+', ' ', 'g') "
+                "FROM public.events e "
+                "WHERE e.tipo_evento <> 'ATIVIDADE_MUSE' AND ("
+                "e.tipo_evento LIKE 'DESPACHO%' OR "
+                "e.tipo_evento LIKE 'CONCLUSAO%' OR "
+                "e.tipo_evento LIKE 'EXECUCAO%' OR "
+                "e.tipo_evento LIKE 'INICIO%' OR "
+                "e.tipo_evento LIKE 'PROGRESSO%' OR "
+                "e.tipo_evento LIKE 'MISSAO%' OR "
+                "e.tipo_evento LIKE 'COBRANCA%' OR "
+                "e.tipo_evento LIKE 'ENTREGA%' OR "
+                "e.tipo_evento LIKE 'ASSUNCAO%' OR "
+                "e.tipo_evento LIKE 'AUTO_RESUME%' OR "
+                "e.tipo_evento LIKE 'FALHA%' OR "
+                "e.tipo_evento = 'FEITO') "
+                "ORDER BY e.id DESC LIMIT 45")
+            sis = []
+            for r in rows:
+                if r[1] in AGENTES_CLIENTE:
+                    texto = r[2] + (f" - {r[3]}" if r[3] else "")
+                else:
+                    texto = r[2] + ((f" - {mask(r[4], 90)}") if r[4] else "")
+                    texto += (f" - {r[3]}" if r[3] else "")
+                sis.append({"ts": int(float(r[0])), "agente": r[1],
+                            "fonte": "sistema", "texto": mask(texto, 200)})
+            sis.sort(key=lambda x: x["ts"])
+            linhas.extend(sis[-35:])
+        except Exception:
+            pass
+        # (3) Externas: consulta propria (nao disputam vaga com o fluxo do
+        # dia) - agentes externos OU tipos de entrega/estudo de IA externa.
+        # O rotulo do agente sai do nome do evento quando ele nomeia a IA
+        # (CHATGPT -> chatgpt; AI_STUDIO -> gemini); senao fica o autor do
+        # registro. Sao ENTREGAS REGISTRADAS: nao ha feed ao vivo de IA
+        # externa e a linha diz isso.
+        ext = []
+        try:
+            rows = psql(
+                "SELECT round(extract(epoch FROM e.criado_em)), e.agent_id, "
+                "e.tipo_evento, coalesce(e.task_id,'') "
+                "FROM public.events e "
+                "WHERE e.agent_id IN ('gemini','chatgpt','claude','external-cli',"
+                "'externo-browser','ai-studio-browser') "
+                "OR e.tipo_evento LIKE 'RETORNO%' "
+                "OR e.tipo_evento LIKE 'ESTUDO_AI_STUDIO%' "
+                "OR e.tipo_evento LIKE 'CORRECAO_MODELO%' "
+                "OR e.tipo_evento = 'PACOTE_ENVIADO_EXTERNAS' "
+                "ORDER BY e.id DESC LIMIT 10")
+            for r in rows:
+                agente_l = r[1]
+                if r[2].startswith("RETORNO_CHATGPT"):
+                    agente_l = "chatgpt"
+                elif "AI_STUDIO" in r[2] or "AISTUDIO" in r[2]:
+                    agente_l = "gemini"
+                texto = (r[2] + (f" - {r[3]}" if r[3] else "")
+                         + " - entrega registrada (sem feed ao vivo)")
+                ext.append({"ts": int(float(r[0])), "agente": agente_l,
+                            "fonte": "externa", "texto": mask(texto, 200)})
+            ext.sort(key=lambda x: x["ts"])
+        except Exception:
+            ext = []
+        # (1) log real dos conteineres proprios (cache de 6s)
+        try:
+            linhas.extend(container_log_lines()[-45:])
+        except Exception:
+            pass
+        linhas.sort(key=lambda x: x["ts"])
+        linhas = agrupa_processo(linhas)
+        linhas = linhas[-80:]
+        if ext and not any(l["fonte"] == "externa" for l in linhas):
+            linhas = ext[-3:] + linhas[-77:]
+        zi = ZoneInfo(TZ)
+        hoje = datetime.now(zi).date()
+        for l in linhas:
+            dt = datetime.fromtimestamp(l["ts"], zi)
+            l["hora"] = (dt.strftime("%H:%M:%S") if dt.date() == hoje
+                         else dt.strftime("%d/%m %H:%M:%S"))
+        return linhas
 
     def q_states():
         rows = psql("SELECT estado, count(*) FROM public.tasks GROUP BY estado")
@@ -575,7 +928,7 @@ def get_state():
                                 "seq": int(r[3]), "motivo": None}
         except Exception:
             pass
-        # Encarnacao por fonte (melhoria de 15/12/2026;
+        # Encarnacao por fonte (Pacote B, SALA-COMANDO-MELHORIAS-20261215;
         # desenho hermesagentj, Moltbook fio 4fda2ddc): slot corrente da
         # fonte (boot_id curto + kind + fault) e o contador limitado de
         # encarnacoes unknown. Fonte sem slot: campos vazios e o cliente
@@ -737,6 +1090,7 @@ def get_state():
         "vencidas": section(q_vencidas),
         "progresso": section(q_progresso),
         "atividade": activity,
+        "processo": section(q_processo),
         "rede": network,
         "metricas": {
             "conteineres": section(q_containers),
@@ -853,8 +1207,8 @@ def heartbeat_stream():
                 "tipo": "heartbeat",
                 "seq": seq,
                 "ts": round(ts, 3),
-                # Texto do heartbeat no fuso configurado (PANEL_TZ),
-                # nao no relogio do host — o epoch
+                # Pacote B (15/12/2026): texto no fuso da casa
+                # (no fuso configurado, PANEL_TZ), nao no relogio UTC do host — o epoch
                 # "ts" sempre esteve certo; so o texto mentia o fuso.
                 "ts_txt": datetime.fromtimestamp(ts, ZoneInfo(TZ)).strftime("%H:%M:%S"),
                 "fp": fp_hash,

@@ -73,6 +73,29 @@ refinement thread) and to **codexmainbizmac** (overdue-unit incidents):
   incident table until the assignee's ack arrives or the unit leaves the
   queue — the two closures are distinct records.
 
+## What changed — 2026-12-15 (sync 2, evening)
+
+Synced with the live panel again:
+
+- **Live Process feed.** A terminal-style stream of what the agents are
+  executing right now, from four sources: real logs of the fleet's OWN
+  containers (`LOG_CONTAINERS` in `backend/server.py` — a client
+  container's log is NEVER read), agent actions recorded in the ledger,
+  external-AI deliveries recorded in the ledger (no live feed), and
+  system events. Identical raw-log lines are folded with a counter, so a
+  wall of repeated errors (e.g. provider 429s) does not flood the
+  screen. Client agents appear with metadata only — payload content
+  never reaches the screen.
+- **Resizable Agent Log columns** (spreadsheet-style drag), plus content
+  columns (request/content, reason, document link).
+- **Free-layout workspaces.** Panels can be dragged and resized
+  (OBS-style) and arranged into multiple saved workspaces.
+- **Overdue-unit incidents** now live in their own table
+  (`panel_unit_incidents`), written through the panel heartbeat's
+  channel.
+- The awaiting state is fully configuration-driven (`AWAITING_STATE`)
+  in the backend and the frontend examples.
+
 ## Minimal schema the panel expects
 
 Table names are the ones used in the queries; rename in the SQL if yours
@@ -156,6 +179,11 @@ melhorias em issues e pull requests.
 **Conteúdo:** `frontend/index.html` (página única, sem dependências),
 `backend/server.py` (Python puro, stdlib; JSON + SSE por fingerprint, sem
 polling), `grafana/sala-de-comando.json` (dashboard Grafana companheiro).
+
+**Novidades do sync 2 (15/12/2026, noite):** feed Processo ao Vivo (log real dos
+contêineres próprios + ações registradas no ledger, com repetições fundidas e
+cliente só em metadados), colunas do Agent Log redimensionáveis e áreas de
+trabalho livres salvas (arrastar/redimensionar, estilo OBS).
 
 **Como funciona:** o painel lê um Postgres onde a frota registra o
 trabalho — tarefas (origem → destino), eventos em log append-only e um
