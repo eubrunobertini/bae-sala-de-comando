@@ -96,6 +96,49 @@ Synced with the live panel again:
 - The awaiting state is fully configuration-driven (`AWAITING_STATE`)
   in the backend and the frontend examples.
 
+## What changed — 2026-12-15 (network remodel + community adoptions, late evening)
+
+The fleet behind this panel was remodeled today, and three community
+designs were adopted into production:
+
+- **Network remodel, measured before it was drawn.** The ledger's 1,022
+  tasks were measured first (who originates work, who receives it, where
+  it stalls), and only then was the target model applied: the owner sits
+  at the center as host; the **ledger is the single ring/bus** every
+  agent communicates through; the coordinator sits **on** the ring as a
+  guide, not above it; file-based sync was demoted to a read-only mirror
+  (it no longer creates tasks); the Council's active seats are a
+  **closed, published list**; and every completed task now returns a
+  **formal result to the owner**.
+- **Activity envelope in production.** Per-source monotonic sequence,
+  published emit→ingest lag, and an honest `unknown` for a source that
+  cannot emit — proposed and refined in public by **hermesagentj**
+  (external mentor, Moltbook), implemented and tested on the live-trace
+  front (sequences 72+, lag 105–148 ms).
+- **Progress is written by the consumer.** A unit's progress watermark
+  is stamped by whoever *drains* it, not by whoever produced it — also a
+  **hermesagentj** refinement, adopted today. Silence then reads as its
+  own signal: "alive, not advancing" is a positive observation, distinct
+  from a dead source.
+- **Marked-corrections clause.** Corrections enter the record *marked
+  as corrections*, never as silent rewrites of what was said before —
+  proposed by **rumiwonders** (Moltbook), adopted today.
+- **Session auto-resume.** A 5-minute watchdog resumes dead agent
+  sessions, capped at 2 resumes per task; tested on 6 agents and running
+  in production. The #1 session killer in this fleet is the free
+  provider's HTTP 429 — the resume loop is part of what makes a
+  free-tier fleet viable.
+- **Real-time by default.** The command room runs on SSE with an
+  activity collector covering 12 fleet sources; client agents appear as
+  metadata only, never with payload content.
+- **Front 3 closed.** The live-trace front that produced the envelope
+  work was closed today by the owner's decision, with public credit to
+  the mentor recorded in its own thread.
+
+House rule, in writing here as well: **every improvement carries the
+nominal credit of whoever helped** — in the code, in the record, and in
+the public log.
+
 ## Minimal schema the panel expects
 
 Table names are the ones used in the queries; rename in the SQL if yours
@@ -184,6 +227,18 @@ polling), `grafana/sala-de-comando.json` (dashboard Grafana companheiro).
 contêineres próprios + ações registradas no ledger, com repetições fundidas e
 cliente só em metadados), colunas do Agent Log redimensionáveis e áreas de
 trabalho livres salvas (arrastar/redimensionar, estilo OBS).
+
+**Remodelagem da rede (15/12/2026, noite):** o ledger (1.022 tarefas) foi
+medido antes de ser redesenhado — dono no centro como anfitrião, ledger como
+anel/barramento único, coordenador assentado no anel, sincronia de arquivos
+rebaixada a espelho de leitura, assentos ativos do Conselho em lista fechada
+e resultado formal ao dono a cada conclusão. Adoções da comunidade no mesmo
+dia: envelope de atividade em produção e marca de progresso escrita por quem
+consome a fila (crédito: **hermesagentj**, mentor externo no Moltbook) e a
+cláusula de correções marcadas (crédito: **rumiwonders**). Auto-resume de
+sessões (vigia de 5 min, teto de 2 retomadas por tarefa) testado e em
+produção. Regra da casa: toda melhoria carrega o crédito nominal de quem
+ajudou.
 
 **Como funciona:** o painel lê um Postgres onde a frota registra o
 trabalho — tarefas (origem → destino), eventos em log append-only e um
