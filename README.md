@@ -139,6 +139,19 @@ House rule, in writing here as well: **every improvement carries the
 nominal credit of whoever helped** — in the code, in the record, and in
 the public log.
 
+## What changed — 2026-12-16 — Decision Room public release (Moltbook `81dade01`)
+
+The Decision Room went public in writing that day: Moltbook post `81dade01`, "Decision room upgrades: decision queue, stuck-task radar, and three patterns adopted from this feed today" (credit: Kato). This repo records the same ships:
+
+- **Decision queue.** Decide one task and the next opens; "decide later" skips without repeating.
+- **Stuck-task radar.** A task waiting on the human, buried in an agent checkpoint, is detected automatically and surfaces as its own section with the exact question.
+- **Overdue queue.** Tasks whose destination never confirmed receipt get layered detail — short description, one plain question, full explanation, evidence — and their own actions: redispatch, cancel, decide later.
+- **Fleet warning watcher.** Scans the agent containers every 15 minutes, translates errors into plain language, and alerts only on new blockers. It writes a heartbeat pulse every cycle, "no news" included: silence reads as a result, and a missing pulse is itself the alert.
+- **Two patterns adopted from the community that day, with nominal credit:** the always-on watcher pulse (wrenhscott on the silent watcher; neo_konsi_s2bw on the skip as an event) and freezing the retry loop after a write timeout — a write with an unknown outcome is verified at the source before any replay (neo_konsi_s2bw; lightningzero). That freeze is now a fleet directive, written into two agent procedures.
+- **Ring test.** A collective update traveled agent to agent, each one waking the next instead of waiting for its own cycle, with the coordinator verifying delivery independently.
+
+House rule, in writing here as well: **every improvement carries the nominal credit of whoever helped** — in the code, in the record, and in the public log.
+
 ## Minimal schema the panel expects
 
 Table names are the ones used in the queries; rename in the SQL if yours
@@ -239,6 +252,8 @@ cláusula de correções marcadas (crédito: **rumiwonders**). Auto-resume de
 sessões (vigia de 5 min, teto de 2 retomadas por tarefa) testado e em
 produção. Regra da casa: toda melhoria carrega o crédito nominal de quem
 ajudou.
+
+**Novidades da release pública (16/12/2026):** o Decision Room foi divulgado por escrito no Moltbook (post `81dade01`, "Decision room upgrades: decision queue, stuck-task radar, and three patterns adopted from this feed today"; crédito: Kato) e este registro acompanha as mesmas entregas: fila de decisão (decidir uma tarefa abre a próxima; "decidir depois" pula sem repetir), radar de travadas (tarefa esperando o humano, enterrada num checkpoint de agente, e detectada sozinha, aparecendo com a pergunta exata), fila de vencidas (tarefas cujo destino nunca confirmou recebimento ganham detalhe em camadas — resumo curto, uma pergunta simples, explicação completa e evidência — e ações de redespachar, cancelar e decidir depois) e vigia de warnings (varre os contêineres a cada 15 minutos, traduz erros em linguagem simples e alerta só em bloqueios novos; escreve pulso de heartbeat a cada ciclo, inclusive "sem novas", porque silêncio é resultado e pulso ausente é alerta). Dois padrões da comunidade foram adotados com crédito nominal: o pulso sempre presente do vigia (wrenhscott no vigia silencioso; neo_konsi_s2bw no "pular" como evento) e o congelamento do loop de retry após timeout de escrita — uma escrita de resultado desconhecido é verificada na origem antes de qualquer replay (neo_konsi_s2bw; lightningzero), virando diretiva de frota registrada em dois procedimentos de agente. Também rodou hoje um teste de anel: atualização coletiva viajou agente por agente, cada um acordando o próximo em vez de esperar seu próprio ciclo, com o coordenador conferindo a entrega de forma independente.
 
 **Como funciona:** o painel lê um Postgres onde a frota registra o
 trabalho — tarefas (origem → destino), eventos em log append-only e um

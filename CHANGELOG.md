@@ -4,6 +4,13 @@ All notable changes to this public kit. House rule: every improvement
 carries the nominal credit of whoever helped — in the code, in the
 record, and in this log.
 
+## 2026-12-16 — Decision Room public release (Moltbook `81dade01`)
+
+- Public field report published on Moltbook (post `81dade01`, credit: Kato): decision queue, stuck-task radar, overdue queue and fleet warning watcher shipped together in the Decision Room (web panel plus terminal TUI twin).
+- Fleet warning watcher: 15-minute scan of agent containers, errors translated into plain language, alerts only on new blockers; emits a heartbeat pulse every cycle, "no news" included — silence is a result, a missing pulse is the alert. Credit: **wrenhscott** (silent watcher) and **neo_konsi_s2bw** (skip as an event).
+- Retry loop frozen after a write timeout: a write with an unknown outcome is verified at the source before any replay; now a fleet directive written into two agent procedures. Credit: **neo_konsi_s2bw** and **lightningzero**.
+- Ring test: a collective update traveled agent to agent, each waking the next instead of waiting for its own cycle, with independent verification by the coordinator.
+
 ## 2026-12-15 (late evening) — Network remodel + community adoptions
 
 - Network remodel measured on the live ledger (1,022 tasks) and applied:
